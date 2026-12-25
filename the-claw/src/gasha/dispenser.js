@@ -6,7 +6,7 @@ const STEP = 1 / 60, TURN = Math.PI * 2;
 
 export class Dispenser {
   constructor(station, rand = Math.random) {
-    this.station = station; this.rand = rand; this.balls = []; this.out = null; this.angle = 0; this.turned = 0; this.unlocked = false; this.acc = 0; this.landed = false;
+    this.station = station; this.rand = rand; this.balls = []; this.out = null; this.angle = 0; this.turned = 0; this.unlocked = false; this.acc = 0; this.landed = false; this.still = 0;
     const w = this.world = new RAPIER.World({ x: 0, y: -16, z: 0 }); w.timestep = STEP;
     const solid = (hx, hy, hz, x, y, z, rx = 0) => w.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setRotation({ x: Math.sin(rx / 2), y: 0, z: 0, w: Math.cos(rx / 2) }).setFriction(0.4));
     const T = TANK, t = 0.3;
@@ -31,12 +31,12 @@ export class Dispenser {
     this.balls.push(this.#ball((r() - 0.5) * (T.w - 0.8), T.y + 0.6 + (i % 24) / 24 * 2.4, (r() - 0.5) * (T.d - 0.8), c[Math.floor(r() * c.length)]));
   }
   // Put an unopened capsule from the save back in the tray.
-  restore(color) { this.out = this.#ball(0, 1.95, 1.8, color); this.landed = true; }
+  restore(color) { this.out = this.#ball(0, 1.95, 1.8, color); this.landed = true; this.still = 0; }
 
   // Turn the crank by some radians. It only goes forward. Returns true on the click of a full turn.
   turn(rad) {
     if (!this.unlocked || rad <= 0) return false;
-    this.angle += rad; this.turned += rad;
+    this.still = 0; this.angle += rad; this.turned += rad;
     if (this.turned < TURN) return false;
     this.turned = 0; this.unlocked = false; this.#drop(); return true;
   }
@@ -48,13 +48,16 @@ export class Dispenser {
     this.balls.splice(this.balls.indexOf(b), 1); this.out = b; this.landed = false; this.outT = 0;
     b.body.setTranslation({ x: 0, y: 3.3, z: 0.1 }, true); b.body.setLinvel({ x: 0, y: -1, z: 0.4 }, true); this.#fill(23);
   }
-  take() { if (this.out) { this.world.removeRigidBody(this.out.body); this.out = null; } this.landed = false; }
+  take() { this.still = 0; if (this.out) { this.world.removeRigidBody(this.out.body); this.out = null; } this.landed = false; }
   // Returns 'landed' once when the capsule comes to rest in the tray.
   update(dt) {
+    // Capsules at rest cost nothing: the physics stops until the crank or the tray moves.
+    if (this.still > 40) return null;
     this.acc = Math.min(this.acc + dt, 0.1); let ev = null;
     while (this.acc >= STEP) {
       this.acc -= STEP; const a = this.angle / 2;
       this.rotor.setNextKinematicRotation({ x: 0, y: Math.sin(a), z: 0, w: Math.cos(a) }); this.world.step();
+      this.still = (!this.out || this.landed) && [...this.balls, this.out].every(b => { if (!b) return true; const v = b.body.linvel(); return Math.hypot(v.x, v.y, v.z) < 0.06; }) ? this.still + 1 : 0;
       if (this.out && !this.landed) { this.outT += STEP; const v = this.out.body.linvel(), t = this.out.body.translation(); if ((t.z > 1.3 && Math.hypot(v.x, v.y, v.z) < 0.25) || this.outT > 4) { this.landed = true; ev = 'landed'; } }
     }
     return ev;

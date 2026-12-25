@@ -8,7 +8,7 @@ import { cleanRoom } from '../room/shelves.js';
 import { award, readTicket, validTicket } from '../pulltab/print.js';
 const KEY = 'the-claw.save';
 const fresh = () => ({
-  v: 1, tickets: 15, tokens: 0, items: {},
+  v: 1, cooled: true, tickets: 15, tokens: 0, items: {},
   claw: { layouts: {}, inPlay: 0, stocked: 0 },
   // Per station: a paid turn not used yet, and a capsule not opened yet.
   gasha: Object.fromEntries(STATIONS.map(s => [s.id, { credit: false, capsule: null }])),
@@ -24,7 +24,7 @@ const fresh = () => ({
   pinball: { best: 0, games: 0, game: null },
   // Per challenge: finished, paid, and the best score. `opened` is the last few pull-tab designs, oldest first.
   challenges: {}, opened: [],
-  settings: { volume: 0.7, rumble: true, quality: 'high' },
+  settings: { volume: 0.7, rumble: true, quality: 'auto' },
   stats: { plays: 0, wins: 0, capsules: 0, squeezes: 0, stomps: 0 }, seenHelp: false, seenPush: false,
 });
 
@@ -40,6 +40,8 @@ export class Store {
   static migrate(d) {
     const f = fresh(); const s = { ...f, ...d };
     for (const k of ['claw', 'gasha', 'builds', 'pull', 'pinball', 'settings', 'stats']) s[k] = { ...f[k], ...d[k] };
+    // Full graphics used to be the default, and phones ran hot. Everyone starts again on auto.
+    if (!d.cooled && s.settings.quality === 'high') s.settings.quality = 'auto'; s.cooled = true;
     // The first version had one machine and one layout.
     if (s.claw.layout) s.claw.layouts = { northstar: s.claw.layout, ...s.claw.layouts }; delete s.claw.layout;
     // Before there were several stations, the dumpling one was stored flat.

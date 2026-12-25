@@ -10,7 +10,7 @@ const MUSTERED = { line: [...Array(4).fill('line'), ...Array(4).fill('prussian')
 export const ITEMS = new Map();
 for (const p of PRIZES) ITEMS.set(p.id, { ...p, source: 'claw' });
 for (const s of STATIONS) {
-  for (const i of s.items) ITEMS.set(i.id, { ...i, source: s.id, ...(s.stomps ? { stomp: true } : {}) });
+  for (const i of s.items) ITEMS.set(i.id, { ...i, source: s.id, ...(s.stomps || i.gag ? { stomp: true } : {}) });
   for (const f of s.army?.forms ?? []) ITEMS.set(f.id, { id: f.id, name: f.name, text: f.text, model: 'wartable', opts: { form: f.form, men: MUSTERED[f.form] }, tilt: 0.35, rarity: 'rare', source: s.id, built: true, how: `Set it up on the ${s.army.name}, at ${s.name}.` });
   for (const m of s.build?.models ?? []) ITEMS.set(m.id, { ...m, rarity: 'rare', source: s.id, built: true });
 }
@@ -36,7 +36,7 @@ export function buildTab(s) { return s.id + '-build'; }
 // Everything on the arcade floor, grouped by type of game, left to right. `gap` is the distance between two machines.
 export const GROUPS = [
   { id: 'claws', name: 'Claw machines', how: 'Steer, drop, grab', gap: 8.8, ids: MACHINES.map(m => m.id) },
-  { id: 'capsules', name: 'Capsule machines', how: 'Turn the crank', gap: 7, ids: ['dumpling', 'northwoods', 'greatlakes', 'squishy', 'kaiju', 'flightline', 'robots', 'history'] },
+  { id: 'capsules', name: 'Capsule machines', how: 'Turn the crank', gap: 7, ids: ['dumpling', 'northwoods', 'greatlakes', 'squishy', 'kaiju', 'flightline', 'robots', 'history', 'cuties'] },
   { id: 'pins', name: 'Pinball', how: 'Flip and aim', gap: 7.6, ids: [PINBALL.id] },
   { id: 'tabs', name: 'Pull-tabs', how: 'Tear and match', gap: 7, ids: [PULLTAB.id] },
 ];

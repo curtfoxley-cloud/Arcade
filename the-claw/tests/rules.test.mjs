@@ -215,3 +215,18 @@ test('pinball: scoring, the saved ball, the tilt, the sagas, and the final payou
   for (let b = r2.ball; b <= P.balls; b++) { r2.saveT = 0; r2.valkyrie = false; r2.w.balls.length = 0; r2.w.events.push({ type: 'drain', x: 0, y: 0 }); r2.update(0.001); r2.update(3); } assert.ok(r2.over); assert.equal(r2.tickets(), P.payout.findLast(p => r2.score >= p.score).tickets);
   assert.deepEqual(P.hoard.map(i => i.feat).sort(), ['combo', 'drops', 'hall', 'hammers', 'jackpot', 'lanes', 'ragnarok', 'saga', 'valhalla']); assert.ok(P.payout.every((p, i, a) => !i || (p.score > a[i - 1].score && p.tickets > a[i - 1].tickets)));
 });
+test('every cute history figure has a line to say, and its ink outline cannot be touched', async () => {
+  const st = STATIONS.find(s => s.id === 'cuties'); assert.equal(st.items.length, 24); assert.equal(new Set(st.items.map(i => i.gag)).size, 24);
+  for (const i of st.items) { assert.ok(i.gag.length <= 20, i.id); const { CHIBI } = await import('../src/render/chibi.js'), parts = CHIBI[i.model](i.opts); assert.ok(parts.some(q => q.m === 'ink'), i.id); assert.ok(parts.every(q => q.m !== 'ink' || q.hit === false), i.id); }
+});
+test('the game draws fast in play and rests when nobody touches it', async () => {
+  const { Pace } = await import('../src/core/pace.js'), count = (hz, from, play, cool = false) => { const p = new Pace(); p.cool = cool; p.wake(0); let n = 0; for (let i = 0; i < hz * 10; i++) if (p.due(from + i * 1000 / hz, play)) n++; return n / 10; };
+  const near = (a, b) => assert.ok(Math.abs(a - b) <= 1.5, `${a} is not near ${b}`);
+  for (const hz of [60, 120]) { near(count(hz, 0, 'reflex'), 60); near(count(hz, 0, 'busy'), 60); near(count(hz, 2000, null), 30); near(count(hz, 60000, null), 15); near(count(hz, 0, 'busy', true), 30); near(count(hz, 0, 'reflex', true), 60); }
+  near(count(90, 0, 'reflex'), 90); near(count(90, 0, 'busy'), 45);
+});
+test('capsules at rest stop costing work, and wake up for the crank', () => {
+  let r = 7; const d = new Dispenser(STATIONS[0], () => (r = r * 16807 % 2147483647) / 2147483647); for (let i = 0; i < 1200 && d.still <= 40; i++) d.update(1 / 60); assert.ok(d.still > 40, 'the capsules never came to rest');
+  d.unlocked = true; let got = null; for (let i = 0; i < 700 && !got; i++) { if (d.unlocked) d.turn(0.12); got = d.update(1 / 60); } assert.equal(got, 'landed');
+});
+

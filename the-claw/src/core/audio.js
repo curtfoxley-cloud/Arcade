@@ -11,6 +11,8 @@ export class Audio {
     o.type = 'sawtooth'; o.frequency.value = 62; o2.type = 'square'; o2.frequency.value = 93.5; f.type = 'lowpass'; f.frequency.value = 420; this.motorOsc = [o, o2];
     o.connect(f); o2.connect(f); f.connect(this.motorGain).connect(this.out); o.start(); o2.start();
   }
+  // An audio engine uses power even when it is silent. Stop it while nobody plays.
+  rest() { if (this.ctx?.state === 'running') this.ctx.suspend().catch(() => {}); }
   setVolume(v) { this.volume = v; if (this.out) this.out.gain.value = v; }
   motor(speed) { if (!this.ctx) return; const t = this.ctx.currentTime; this.motorGain.gain.setTargetAtTime(Math.min(0.1, speed * 0.05), t, 0.05); this.motorOsc.forEach((o, i) => o.frequency.setTargetAtTime((i ? 93.5 : 62) * (0.8 + speed * 0.2), t, 0.08)); }
   tone(f, { t = 0, len = 0.12, type = 'triangle', gain = 0.2, to = f } = {}) {

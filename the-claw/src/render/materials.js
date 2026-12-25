@@ -5,6 +5,8 @@ export const MAT = {
   matte: std(), satin: std({ roughness: 0.35, metalness: 0.25 }), metal: std({ roughness: 0.22, metalness: 0.9 }), flat: std({ flatShading: true, roughness: 0.85 }),
   mirror: std({ flatShading: true, roughness: 0.08, metalness: 1 }), double: std({ side: THREE.DoubleSide }), glow: std({ roughness: 0.3, emissive: 0xffffff, emissiveIntensity: 0.25 }),
   brass: std({ roughness: 0.25, metalness: 0.85, side: THREE.DoubleSide }), blueprint: std({ transparent: true, opacity: 0.22, depthWrite: false, emissive: 0x3f8fc0, emissiveIntensity: 0.35 }),
+  // The gag manga look: two flat tones of light, marks with no shading, and an ink line around the outside.
+  toon: new THREE.MeshToonMaterial({ vertexColors: true, side: THREE.DoubleSide }), plain: new THREE.MeshBasicMaterial({ vertexColors: true }), ink: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide }),
   neon: new THREE.MeshBasicMaterial({ vertexColors: true }),
   soft: std({ roughness: 0.55 }), clear: std({ roughness: 0.15, transparent: true, opacity: 0.6 }),
 };

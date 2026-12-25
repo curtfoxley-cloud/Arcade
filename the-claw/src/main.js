@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Pace } from './core/pace.js';
 import { Input } from './core/input.js';
 import { Audio } from './core/audio.js';
 import { Store } from './core/store.js';
@@ -73,7 +74,7 @@ async function start() {
   for (const q of stalls) { const g = store.s.gasha[q.station.id]; if (g.capsule) q.disp.restore(g.capsule.color); if (g.credit) q.disp.unlocked = true; }
 
   // ---- Small UI helpers ----
-  let mode = null, time = 0, toastT; const pressed = b => { b.classList.add('down'); setTimeout(() => b.classList.remove('down'), 120); };
+  const pace = new Pace(); let mode = null, time = 0, toastT; const pressed = b => { b.classList.add('down'); setTimeout(() => b.classList.remove('down'), 120); };
   const toast = (msg, ms = 2600) => { $('toast').textContent = msg; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), ms); };
   let lastTix; const purse = s => { $('tix').textContent = s.tickets; $('tok').textContent = s.tokens; if (lastTix != null && s.tickets > lastTix) { const p = $('purse'); p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump'); } lastTix = s.tickets; $('homeCount').textContent = `${Object.keys(s.items).length} of ${ITEMS.size}`; const n = challenges.waiting.length; $('homeReady').hidden = !n; $('homeReady').textContent = `${n} done`; };
   store.listeners.add(purse); purse(store.s);
@@ -93,7 +94,7 @@ async function start() {
   const sceneOf = st => { const got = st.build.models.filter(m => store.count(m.id)), { model, opt } = st.build.scene; return { id: `${model}:${got.map(m => m.id)}`, model, opts: { [opt]: got.map(m => m.opts) }, rarity: 'legendary', tilt: 0.3, n: got.length }; };
 
   function go(name, arg) {
-    const from = mode; mode?.exit?.(); $('toast').classList.remove('on'); if (mode) $(mode.id).classList.remove('on'); mode = MODES[name]; $(mode.id).classList.add('on'); root.classList.toggle('nav', input.device !== 'touch'); document.activeElement?.blur?.(); mode.enter?.(arg, from?.name); if (mode.menu && input.device !== 'touch' && !$(mode.id).contains(document.activeElement)) (name === 'collection' ? $('grid').querySelector('.sel')?.focus() : moveFocus($(mode.id), 'down'));
+    const from = mode; pace.wake(performance.now()); mode?.exit?.(); $('toast').classList.remove('on'); $('shout').className = ''; if (mode) $(mode.id).classList.remove('on'); mode = MODES[name]; $(mode.id).classList.add('on'); root.classList.toggle('nav', input.device !== 'touch'); document.activeElement?.blur?.(); mode.enter?.(arg, from?.name); if (mode.menu && input.device !== 'touch' && !$(mode.id).contains(document.activeElement)) (name === 'collection' ? $('grid').querySelector('.sel')?.focus() : moveFocus($(mode.id), 'down'));
   }
   input.onDevice = d => { root.className = `dev-${d}`; root.classList.toggle('nav', d !== 'touch'); mode?.hints?.(); if (d !== 'touch' && mode?.menu && !$(mode.id).contains(document.activeElement)) moveFocus($(mode.id), 'down'); };
   root.className = `dev-${input.device}`;
@@ -199,7 +200,7 @@ async function start() {
     enter({ queue, capsule, back, arg }) { this.back = back; this.arg = arg; this.queue = queue ?? []; this.cap = capsule; this.path = 0; this.menu = !capsule; if (capsule) { stage.showCapsule(capsule.item, capsule.color, station.look.capsule); $('rvTag').textContent = station.name; $('rvTag').style.color = ''; $('rvName').textContent = 'Twist it open'; $('rvText').textContent = ''; $('rvGain').textContent = ''; $('rvBtns').replaceChildren(); this.waitUp = input.held('confirm'); this.hints(); } else this.next(); this.slot(); },
     exit() { stage.clear(); },
     slot() { stage.layout($('reveal').querySelector('.slot').getBoundingClientRect(), innerWidth, innerHeight); },
-    hints() { const t = input.device === 'touch', k = keyName.confirm[input.device === 'pad' ? 0 : 1]; $('rvHint').textContent = !this.cap && this.cur?.stomp ? (t ? 'Tap it to stomp. Drag to turn it.' : `Click it, or press ${keyName.y[input.device === 'pad' ? 0 : 1]}, to stomp.`) : this.cap ? (t ? 'Drag across the capsule to twist it.' : `Hold ${k}, or drag, to twist it.`) : !this.cur?.squish ? (t ? 'Drag to turn it.' : 'Drag, or use the right stick or Q and E, to turn it.') : (t ? 'Press it. Go on.' : `Click it, or hold ${keyName.y[input.device === 'pad' ? 0 : 1]}, to squish.`); },
+    hints() { const t = input.device === 'touch', k = keyName.confirm[input.device === 'pad' ? 0 : 1]; $('rvHint').textContent = !this.cap && this.cur?.stomp ? (t ? `Tap it ${this.cur.gag ? 'for a reaction' : 'to stomp'}. Drag to turn it.` : `Click it, or press ${keyName.y[input.device === 'pad' ? 0 : 1]}, ${this.cur.gag ? 'for a reaction' : 'to stomp'}.`) : this.cap ? (t ? 'Drag across the capsule to twist it.' : `Hold ${k}, or drag, to twist it.`) : !this.cur?.squish ? (t ? 'Drag to turn it.' : 'Drag, or use the right stick or Q and E, to turn it.') : (t ? 'Press it. Go on.' : `Click it, or hold ${keyName.y[input.device === 'pad' ? 0 : 1]}, to squish.`); },
     next() { const q = this.queue.shift(); stage.show(q.item); this.present(q); },
     present({ item, isNew, gain, tag, sound }) {
       this.cur = item; setTag($('rvTag'), item); if (isNew) $('rvTag').textContent += ', new'; if (tag) $('rvTag').textContent = tag; $('rvName').textContent = item.name; $('rvText').textContent = item.text; $('rvGain').textContent = gain ?? ''; if (sound) audio[sound](); else if (item.quiet) audio.bell(); else audio.win(RARITY_ORDER.indexOf(item.rarity) > 1); input.rumble(150, 0.6);
@@ -264,8 +265,10 @@ async function start() {
     move(e) { if (this.drag) this.pull(this.drag.p + (e.clientX - this.drag.x) / this.drag.w); }, up() { this.drag = null; },
   };
   const turnAxis = () => input.look.x + (input.held('rb') ? 1 : 0) - (input.held('lb') ? 1 : 0);
-  const grabItem = e => { if (stage.down(e.clientX, e.clientY) === 'squish') { store.s.stats.squeezes++; audio.squish(); input.rumble(18, 0.3); } }, stomp = () => { if (stage.stomp()) audio.shove(); }, dropItem = () => { const did = stage.up(); if (did === 'tap') stomp(); else if (did === 'squish') { audio.boing(); store.save(); } };
-  stage.onLand = () => { store.update(s => { s.stats.stomps++; }); audio.thump(); input.rumble(110, 1); };
+  // A gag figure's line, in a burst over its head.
+  let shoutT; const shout = t => { const e = $('shout'), r = stage.rect; e.firstElementChild.textContent = t; e.style.left = `${Math.min(innerWidth - 90, Math.max(90, r.left + r.width / 2))}px`; e.style.top = `${r.top + r.height * 0.13}px`; e.className = ''; void e.offsetWidth; e.className = 'on'; clearTimeout(shoutT); shoutT = setTimeout(hush, 1500); }, hush = () => { $('shout').className = ''; };
+  const grabItem = e => { if (stage.down(e.clientX, e.clientY) === 'squish') { store.s.stats.squeezes++; audio.squish(); input.rumble(18, 0.3); } }, stomp = () => { const q = stage.item; if (!stage.stomp()) return; if (q.gag) { audio.boing(); shout(q.gag); } else audio.shove(); }, dropItem = () => { const did = stage.up(); if (did === 'tap') stomp(); else if (did === 'squish') { audio.boing(); store.save(); } };
+  stage.onLand = () => { if (stage.item?.gag) { audio.squish(); input.rumble(40, 0.4); return; } store.update(s => { s.stats.stomps++; }); audio.thump(); input.rumble(110, 1); };
   let ySquish = false, yStomp = false; const squishKeys = () => { const y = input.held('y'); if (y && !yStomp) stomp(); yStomp = y; const h = y && stage.softItem; if (h && !ySquish) { stage.pokeTop(); store.s.stats.squeezes++; audio.squish(); input.rumble(30, 0.4); } else if (!h && ySquish) { stage.release(); audio.boing(); store.save(); } ySquish = h; if (h) stage.squish.lean = input.stick.x; };
 
   const collection = { name: 'collection', id: 'collection', menu: true, stage: true, tab: MACHINES[0].id,
@@ -275,7 +278,7 @@ async function start() {
     fill() { $('grid').replaceChildren(...this.list().map(id => { const st = this.col.station, now = st && store.building(st)?.id === id, item = now ? partial(st, ITEMS.get(id)) : ITEMS.get(id), n = store.count(id), b = document.createElement('button'), im = new Image(); b.className = 'cell' + (n || now ? '' : ' no'); b.dataset.id = id; b.style.setProperty('--c', RARITY[item.rarity].color); im.src = view.thumb(item); im.alt = ''; b.append(im); b.setAttribute('aria-label', n ? `${item.name}, you have ${n}` : `Not found yet, ${RARITY[item.rarity].name}`); if (n > 1) { const u = document.createElement('u'); u.textContent = '×' + n; b.append(u); } b.onclick = () => { audio.ui(); this.select(id); }; b.onfocus = () => { if (input.device !== 'touch') this.select(id); }; return b; })); if (this.col.station) this.scene(this.col.station); },
     select(id, force) {
       if (id === this.sel && !force) return; this.sel = id; const item = ITEMS.get(id), n = store.count(id), claimed = n > 0, st = this.col.station; for (const c of $('grid').children) c.classList.toggle('sel', c.dataset.id === id); setTag($('cdTag'), item); const row = []; if (st) { this.build(st, item, n); return; }
-      if (claimed) { stage.show(item, { hop: true }); $('cdName').textContent = item.name; $('cdText').textContent = item.feel ? `${item.text}\nFeel: ${item.feel}` : item.stomp ? `${item.text}\n${input.device === 'touch' ? 'Tap it' : `Press ${keyName.y[input.device === 'pad' ? 0 : 1]}`} to stomp.` : item.text; if (item.art) { const up = store.s.frames.includes(id); row.push(btn(up ? 'Take out of the frame' : 'Frame it', () => { const on = store.frame(id); hang(); toast(on ? 'Framed. It hangs on the front of the counter.' : 'Back in the album.', 2000); this.refresh(id); $('cdBtns').querySelector('button')?.focus(); })); } if (n > 1) { const t = RARITY[item.rarity].trade; row.push(btn(`Trade an extra for ${t} token${t > 1 ? 's' : ''}`, () => { store.tradeDuplicate(id); audio.coin(); this.refresh(id); })); } }
+      if (claimed) { stage.show(item, { hop: true }); $('cdName').textContent = item.name; $('cdText').textContent = item.feel ? `${item.text}\nFeel: ${item.feel}` : item.stomp ? `${item.text}\n${input.device === 'touch' ? 'Tap it' : `Press ${keyName.y[input.device === 'pad' ? 0 : 1]}`} ${item.gag ? 'for a reaction' : 'to stomp'}.` : item.text; if (item.art) { const up = store.s.frames.includes(id); row.push(btn(up ? 'Take out of the frame' : 'Frame it', () => { const on = store.frame(id); hang(); toast(on ? 'Framed. It hangs on the front of the counter.' : 'Back in the album.', 2000); this.refresh(id); $('cdBtns').querySelector('button')?.focus(); })); } if (n > 1) { const t = RARITY[item.rarity].trade; row.push(btn(`Trade an extra for ${t} token${t > 1 ? 's' : ''}`, () => { store.tradeDuplicate(id); audio.coin(); this.refresh(id); })); } }
       else { stage.clear(); $('cdName').textContent = 'Not found yet'; const p = store.redeemPrice(id); if (p == null) $('cdText').textContent = item.how ?? `It is somewhere in ${COLLECTIONS.find(c => c.id === this.tab).machine}.`; else { $('cdText').textContent = `Find it ${item.source === PULLTAB.id ? 'at Pull-Tab Palace' : 'in a capsule'}, or claim it for ${p} tokens.`; const b = btn(`Claim for ${p} tokens`, () => { if (store.redeem(id)) { audio.win(true); this.refresh(id); } }, 'go'); b.disabled = store.s.tokens < p; row.push(b); } }
       $('cdBtns').replaceChildren(...row);
     },
@@ -315,11 +318,11 @@ async function start() {
   };
 
   let armed = 0; const settings = { name: 'settings', id: 'settings', menu: true, world: true, enter(_, from) { this.back = from; armed = 0; this.paint(); },
-    paint() { const s = store.s.settings; $('vol').value = Math.round(s.volume * 100); $('volOut').textContent = s.volume ? Math.round(s.volume * 100) + '%' : 'Off'; $('sRumble').textContent = `Vibration: ${s.rumble ? 'on' : 'off'}`; $('sQuality').textContent = `Graphics: ${s.quality === 'high' ? 'full' : 'light'}`; $('sErase').textContent = armed ? 'Press again to erase' : 'Erase save'; $('sFull').disabled = !document.fullscreenEnabled; $('saveNote').textContent = store.persistent ? 'Your game saves on this device as you play.' : 'This browser is blocking saves. Progress will be lost when you close the game.'; },
+    paint() { const s = store.s.settings; $('vol').value = Math.round(s.volume * 100); $('volOut').textContent = s.volume ? Math.round(s.volume * 100) + '%' : 'Off'; $('sRumble').textContent = `Vibration: ${s.rumble ? 'on' : 'off'}`; $('sQuality').textContent = `Graphics: ${{ auto: 'auto', high: 'full', low: 'light' }[s.quality] ?? 'auto'}`; $('sErase').textContent = armed ? 'Press again to erase' : 'Erase save'; $('sFull').disabled = !document.fullscreenEnabled; $('saveNote').textContent = store.persistent ? 'Your game saves on this device as you play.' : 'This browser is blocking saves. Progress will be lost when you close the game.'; },
     action(a) { if (a === 'back' || a === 'menu') go(this.back ?? 'home'); }, update() {} };
   $('vol').oninput = e => { store.update(s => { s.settings.volume = e.target.value / 100; }); audio.setVolume(store.s.settings.volume); audio.tap(); settings.paint(); };
   $('sRumble').onclick = () => { store.update(s => { s.settings.rumble = !s.settings.rumble; }); input.rumbleOn = store.s.settings.rumble; input.rumble(80, 0.6); settings.paint(); };
-  $('sQuality').onclick = () => { store.update(s => { s.settings.quality = s.settings.quality === 'high' ? 'low' : 'high'; }); view.setQuality(store.s.settings.quality); settings.paint(); };
+  $('sQuality').onclick = () => { store.update(s => { s.settings.quality = { auto: 'high', high: 'low' }[s.settings.quality] ?? 'auto'; }); view.setQuality(store.s.settings.quality); pace.cool = store.s.settings.quality === 'low'; settings.paint(); };
   $('sFull').onclick = () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => toast('Full screen is not available here.')); };
   $('sErase').onclick = () => { if (!armed) { armed = 1; settings.paint(); return; } armed = 0; if (round) { round = null; claw.prizes = []; settings.back = 'home'; } home.told = 0; store.reset(); pinRules.over = true; pinWorld.balls.length = 0; pinball.phase = 'ready'; for (const { disp: d } of stalls) { d.take(); d.unlocked = false; d.turned = 0; } hang(); for (const b of [...bays].reverse()) { use(b); restack(); saveLayout(); } settings.paint(); toast('Save erased. The shelves are bare again.'); };
 
@@ -353,7 +356,7 @@ async function start() {
   gl.onpointerup = gl.onpointercancel = e => { if (e.pointerId !== ptr) return; ptr = orbit = null; const was = mode; mode.up?.(e); if (mode !== was) ghost = e.timeStamp; };
 
   // Settings from the save, then go.
-  const S = store.s.settings; audio.volume = S.volume; input.rumbleOn = S.rumble; if (S.quality !== 'high') view.setQuality(S.quality);
+  const S = store.s.settings; audio.volume = S.volume; input.rumbleOn = S.rumble; view.setQuality(S.quality); pace.cool = S.quality === 'low';
   addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === pinball) { pinball.keep(); pinball.wait = 0.8; } audio.motor(0); if (!ctl.busy) saveLayout(); audio.ctx?.suspend?.(); } else if (audio.ctx) audio.ctx.resume(); });
   // Machines far from the camera's target are not drawn. The short wait lets the camera arrive first.
   let near = 0; const spotNow = () => { const m = mode === reveal ? reveal.back : mode.name; return m === 'claw' || (m === 'challenges' && mode === reveal) ? bay : m === 'gasha' ? stall : m === 'tear' || m === 'pull' ? counter : m === 'pinball' ? pin : null; };
@@ -365,9 +368,14 @@ async function start() {
     cull(dt); { const s = spotNow(); view.lampsAt(inRoom() ? [museum] : s ? [s.view] : bays.map(b => b.view)); } view.shadows(mode !== claw && mode !== gasha && mode !== pinball, dt); view.render(dt, { world: !!mode.world, stage: !!mode.stage });
   };
   go('home'); view.cam.position.copy(view.pos); view.at.copy(view.look);
-  let last = performance.now(), run = true; const loop = n => { if (run) { const dt = Math.min(0.1, (n - last) / 1000); last = n; frame(dt); } requestAnimationFrame(loop); };
+  let last = performance.now(), run = true; 
+  // What you are doing decides how often to draw. A gamepad sends no events, so look at it on every refresh.
+  const play = () => mode === pinball ? (pinWorld.balls.length && !pinRules.over ? 'reflex' : null) : mode === claw ? (ctl.busy || round?.timed || cw.falling || cw.nudge.active || input.axes.x || input.axes.y ? 'busy' : null) : mode === gasha ? (disp.out && !disp.landed ? 'busy' : null) : null;
+  for (const e of ['pointerdown', 'pointermove', 'pointerup', 'keydown', 'keyup', 'wheel', 'scroll']) addEventListener(e, () => pace.wake(performance.now()), { capture: true, passive: true });
+  const padUsed = () => { try { return [...navigator.getGamepads()].some(p => p?.connected && (p.buttons.some(b => b.pressed) || p.axes.some(a => Math.abs(a) > 0.18))); } catch { return false; } };
+  const loop = n => { if (run && padUsed()) pace.wake(n); if (run && pace.due(n, play())) { if (n - pace.touched > 20000 && !play()) audio.rest(); const dt = Math.min(0.1, (n - last) / 1000); last = n; frame(dt); } requestAnimationFrame(loop); };
   frame(1 / 60); $('boot').classList.add('gone'); requestAnimationFrame(loop);
   // Handle for automated tests and for poking around in the console.
-  globalThis.theClaw = { store, get cw() { return cw; }, get ctl() { return ctl; }, bays, use, stalls, useStall, get disp() { return disp; }, view, stage, input, go, frame, room, shelves, challenges, startRound, rounds: ROUNDS, pinWorld, pinRules, pinball, pin, get round() { return round; }, pause: v => { run = !v; }, get mode() { return mode.name; } };
+  globalThis.theClaw = { store, get cw() { return cw; }, get ctl() { return ctl; }, bays, use, stalls, useStall, pace, play, get disp() { return disp; }, view, stage, input, go, frame, room, shelves, challenges, startRound, rounds: ROUNDS, pinWorld, pinRules, pinball, pin, get round() { return round; }, pause: v => { run = !v; }, get mode() { return mode.name; } };
 }
 start().catch(e => { console.error(e); document.querySelector('#boot p').textContent = 'The arcade could not start. ' + (e?.message ?? e); });
