@@ -1,6 +1,6 @@
 # The Claw
 
-An offline arcade collection game. Win prizes from two claw machines with real physics, spend tickets at three gashapon stations, squish the dumplings, build ships from the parts you find, tear open pull-tab tickets, put it all on show in the collection room, and take on challenges.
+An offline arcade collection game. Win prizes from two claw machines with real physics, spend tickets at four gashapon stations, squish the soft ones, build ships from the parts you find, tear open pull-tab tickets, put it all on show in the collection room, and take on challenges.
 
 ## Play
 

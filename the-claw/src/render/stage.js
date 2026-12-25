@@ -57,7 +57,7 @@ export class Stage {
   pokeTop() { const m = this.model; this.poke(new THREE.Vector3(m.center.x, m.center.y + m.size.y / 2, m.center.z + m.size.z * 0.25), new THREE.Vector3(0, -1, 0)); }
   move(x, y) { if (!this.mode) return; if (this.mode === 'spin') { this.vyaw = (x - this.last[0]) * 0.6; this.yaw += (x - this.last[0]) * 0.012; this.pitch = Math.max(-0.6, Math.min(0.9, this.pitch + (y - this.last[1]) * 0.008)); } else this.squish.lean = Math.max(-1, Math.min(1, (x - this.from[0]) / 110)); this.last = [x, y]; }
   up() { const m = this.mode; this.mode = null; this.release(); return m; }
-  release() { if (this.squish) { this.squish.press = 0; this.squish.lean = 0; } }
+  release() { this.squish?.release(); }
   update(dt, t, turn = 0) {
     this.rays.rotation.z = t * 0.12; this.live?.update(dt, t); const base = -(this.half ?? 0.6); this.foot.position.y = base - 0.09; this.rim.position.y = base - 0.02; this.shadow.position.y = base + 0.005;
     if (this.capsule) { const w = this.twist; this.capsule.top.rotation.y = w * Math.PI * 1.5; this.capsule.top.position.y = w * 0.035; this.capsule.rotation.z = Math.sin(t * 40) * 0.025 * w; this.capsule.position.y = base + 0.81; this.shadow.scale.setScalar(1.1); }

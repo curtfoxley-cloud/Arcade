@@ -20,7 +20,7 @@ const fresh = () => ({
   // Per challenge: finished, paid, and the best score. `opened` is the last few pull-tab designs, oldest first.
   challenges: {}, opened: [],
   settings: { volume: 0.7, rumble: true, quality: 'high' },
-  stats: { plays: 0, wins: 0, capsules: 0 }, seenHelp: false, seenPush: false,
+  stats: { plays: 0, wins: 0, capsules: 0, squeezes: 0 }, seenHelp: false, seenPush: false,
 });
 
 export class Store {

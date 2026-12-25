@@ -7,6 +7,7 @@ import { V, part, ball, box, cyl, ring, pill, shaped, wobble, face, slab, ground
 import { HARBOR } from './harbor.js';
 import { BARWARE } from './barware.js';
 import { POCKET } from './pocket.js';
+import { SQUISHIES } from './squishies.js';
 
 export const MODELS = {
   loon({ gold } = {}) {
@@ -366,6 +367,7 @@ export const MODELS = {
   ...HARBOR,
   ...BARWARE,
   ...POCKET,
+  ...SQUISHIES,
 };
 
 // Merge parts into one vertex-colored geometry per material kind. Few draw calls, happy phones.
