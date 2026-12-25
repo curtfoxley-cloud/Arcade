@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Input } from './core/input.js';
 import { Audio } from './core/audio.js';
 import { Store } from './core/store.js';
+import { armyMode } from './army/armyMode.js';
 import { ITEMS, COLLECTIONS, MACHINES, STATIONS, PULLTAB, GROUPS, ARCADE, SPOTS, buildTab } from './data/catalog.js';
 import { RARITY, RARITY_ORDER } from './data/rarity.js';
 import { ready, ClawWorld, STEP } from './claw/world.js';
@@ -158,12 +159,14 @@ async function start() {
   for (const b of bays) b.ctl.onState = s => { claw.hints(); if (s === 'close') { audio.clunk(0.7); input.rumble(60, 0.5); } if (s === 'release') audio.clunk(0.5); };
 
   const gasha = { name: 'gasha', id: 'gasha', world: true, auto: false, clicks: 0,
-    enter() { this.auto = false; const rows = RARITY_ORDER.map(r => `<tr><td><span class="dot" style="background:${RARITY[r].color}"></span>${RARITY[r].name}</td><td>${station.odds[r]}%</td></tr>`).join(''); const n = station.items.filter(i => store.count(i.id)).length; $('odds').innerHTML = `<b>What's inside</b><table>${rows}</table>${n} of ${station.items.length} found${station.build && store.building(station) ? `<br>${station.build.odds}% also hold ${station.build.a} ${station.build.thing} part you need` : ''}${station.squeezes ? `<br>${store.s.stats.squeezes} squeeze${store.s.stats.squeezes === 1 ? '' : 's'} so far` : ''}${station.stomps ? `<br>${store.s.stats.stomps} stomp${store.s.stats.stomps === 1 ? '' : 's'}. The city is fine.` : ''}`; const y = $('yardBtn'); y.hidden = !station.build; y.textContent = station.build?.name ?? ''; this.hints(); },
+    enter() { this.auto = false; const rows = RARITY_ORDER.map(r => `<tr><td><span class="dot" style="background:${RARITY[r].color}"></span>${RARITY[r].name}</td><td>${station.odds[r]}%</td></tr>`).join(''); const n = station.items.filter(i => store.count(i.id)).length; $('odds').innerHTML = `<b>What's inside</b><table>${rows}</table>${n} of ${station.items.length} found${station.build && store.building(station) ? `<br>${station.build.odds}% also hold ${station.build.a} ${station.build.thing} part you need` : ''}${station.squeezes ? `<br>${store.s.stats.squeezes} squeeze${store.s.stats.squeezes === 1 ? '' : 's'} so far` : ''}${station.stomps ? `<br>${store.s.stats.stomps} stomp${store.s.stats.stomps === 1 ? '' : 's'}. The city is fine.` : ''}`; const y = $('yardBtn'), side = this.side; y.hidden = !side; y.textContent = side?.name ?? ''; this.hints(); },
     exit() { this.auto = false; this.drag = null; },
+    // Some stations have a second screen, where things are put together.
+    get side() { return station.build ? { name: station.build.name, open: () => go('collection', { tab: buildTab(station) }) } : station.army ? { name: station.army.name, open: () => go('army') } : null; },
     get phase() { return held().capsule ? (disp.landed ? 'open' : 'falling') : disp.unlocked ? 'crank' : 'pay'; },
-    hints() { const p = this.phase, b = $('gashaBtn'); b.textContent = { pay: `Insert ${station.cost} tickets`, crank: 'Hold to turn', falling: 'Here it comes', open: 'Open capsule' }[p]; b.disabled = p === 'falling'; const h = $('gashaHint'); h.classList.toggle('keep', p === 'crank'); if (p === 'crank' && input.device === 'touch') h.textContent = 'Drag the crank around, or hold the button'; else hint(h, [['confirm', { pay: 'Insert tickets', crank: 'Hold to turn the crank', falling: 'Wait for it', open: 'Open capsule' }[p]], ['x', 'Catalogue'], ...(station.build ? [['y', station.build.name]] : []), ['back', 'Leave']]); },
+    hints() { const p = this.phase, b = $('gashaBtn'); b.textContent = { pay: `Insert ${station.cost} tickets`, crank: 'Hold to turn', falling: 'Here it comes', open: 'Open capsule' }[p]; b.disabled = p === 'falling'; const h = $('gashaHint'); h.classList.toggle('keep', p === 'crank'); if (p === 'crank' && input.device === 'touch') h.textContent = 'Drag the crank around, or hold the button'; else hint(h, [['confirm', { pay: 'Insert tickets', crank: 'Hold to turn the crank', falling: 'Wait for it', open: 'Open capsule' }[p]], ['x', 'Catalogue'], ...(this.side ? [['y', this.side.name]] : []), ['back', 'Leave']]); },
     action(a) {
-      if (a === 'y') { if (station.build) go('collection', { tab: buildTab(station) }); return; }
+      if (a === 'y') { this.side?.open(); return; }
       if (a === 'confirm') { const p = this.phase; if (p === 'pay') this.pay(); else if (p === 'open') this.open(); } else if (a === 'back') go('home'); else if (a === 'x') go('collection', { tab: station.id }); else if (a === 'menu') go('settings');
     },
     pay() { if (!store.spend(station.cost)) { toast(`You need ${station.cost} tickets. The claw machines pay out for every win.`, 3400); audio.miss(); return; } store.update(s => { s.gasha[station.id].credit = true; }); disp.unlocked = true; this.hold = true; audio.coin(); this.hints(); },
@@ -313,7 +316,8 @@ async function start() {
   const shelves = new Shelves(store), museum = new Museum(view, shelves); view.scene.add(museum.root);
   const { room, picker } = roomModes({ store, view, input, audio, shelves, museum, go: (...a) => go(...a), btn: (label, fn, cls = '') => { const b = document.createElement('button'); b.textContent = label; b.className = cls; onTap(b, 'pointerup', () => { audio.press(); fn(); }); return b; }, hint, toast, setTag, turnAxis });
 
-  const MODES = { home, claw, gasha, pull, tear, reveal, collection, settings, room, picker, challenges: chal };
+  const army = armyMode({ store, stage, view, input, audio, go: (...a) => go(...a), btn, hint, toast: (...a) => toast(...a), turnAxis, clock: () => time });
+  const MODES = { army, home, claw, gasha, pull, tear, reveal, collection, settings, room, picker, challenges: chal };
 
   // ---- Pointer wiring ----
   for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => { audio.press(); const t = b.dataset.go; const m = bays.find(q => q.def.id === t), g = stalls.find(q => q.station.id === t); if (m) { use(m); go('claw'); } else if (g) { useStall(g); go('gasha'); } else if (t === PULLTAB.id) go('pull'); else go(t, t === 'collection' ? {} : undefined); };

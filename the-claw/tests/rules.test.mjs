@@ -3,6 +3,7 @@ import { ready, ClawWorld } from '../src/claw/world.js'; import { ClawController
 import { MACHINES, STATIONS, ITEMS, ARCADE, GROUPS, SPOTS } from '../src/data/catalog.js'; import { RARITY } from '../src/data/rarity.js'; import { MODELS } from '../src/render/models.js';
 import { PULLTAB, averageReturn } from '../src/data/pulltabs.js'; import { printTicket, readTicket, award } from '../src/pulltab/print.js';
 import { draw, drawPart } from '../src/gasha/draw.js'; import { Dispenser } from '../src/gasha/dispenser.js'; import { Squish } from '../src/gasha/squish.js'; import { Store } from '../src/core/store.js'; import { Challenges } from '../src/challenge/goals.js'; import { Round, roundLayout } from '../src/challenge/round.js'; import { ROUNDS, GOALS, TROPHIES } from '../src/data/challenges.js'; import { lowest, outline, reach } from '../src/render/support.js'; import { buildModel } from '../src/render/models.js'; import * as THREE from 'three'; import { Shelves, SLOTS } from '../src/room/shelves.js'; import { DISPLAYS } from '../src/data/displays.js'; import { COLLECTIONS } from '../src/data/catalog.js'; import { fill, attempt, rng } from './bot.mjs';
+import { WarTable, ARMY, cleanArmy } from '../src/army/table.js'; import { FORMATIONS } from '../src/data/formations.js';
 await ready();
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), m }; };
 const D = MACHINES[0];
@@ -158,4 +159,18 @@ test('a save from before the Hangar loads with an empty workbench', () => {
 test('every machine stands in one group on the floor, with room around it', () => {
   const all = [...MACHINES, ...STATIONS, PULLTAB].map(m => m.id); assert.deepEqual([...ARCADE].sort(), [...all].sort()); for (const g of GROUPS) assert.ok(g.name && g.how, g.id);
   const x = ARCADE.map(id => SPOTS[id]); for (let i = 1; i < x.length; i++) assert.ok(x[i] - x[i - 1] >= 7, ARCADE[i]);
+});
+test('the War Table: each kind has its spots, troops are limited, and a formation pays once', () => {
+  const st = mem(), s = new Store(st), w = new WarTable(s), F = ARMY.forms; assert.deepEqual(F.map(f => FORMATIONS[f.form].length), [9, 13, 7, 7]);
+  for (const f of F) for (const q of FORMATIONS[f.form]) assert.ok(ARMY.kinds[q.kind], f.id);
+  assert.equal(w.fill('line'), 0); assert.equal(w.place('line', 0, 'line'), false); s.collect('c-line'); assert.equal(w.left('line', 'line'), 4); assert.equal(w.place('line', 8, 'line'), false, 'infantry cannot carry the colors');
+  assert.equal(w.fill('line'), 4); assert.equal(w.left('line', 'line'), 0); assert.equal(w.left('square', 'line'), 4, 'each formation has its own arrangement'); assert.equal(w.missing('line').find(q => q.kind === 'infantry').minis, 1);
+  assert.equal(w.remove('line', 1), 'line'); assert.equal(w.spotFor('line', 'line', 3), 4); assert.equal(w.finish(F[0]), 0); s.collect('c-prussian'); s.collect('c-drum'); w.fill('line'); assert.ok(w.full('line'));
+  const t = s.s.tickets; assert.equal(w.finish(F[0]), ARMY.reward); assert.equal(s.s.tickets, t + ARMY.reward); assert.equal(w.finish(F[0]), 0); w.clear('line'); w.fill('line'); assert.equal(w.finish(F[0]), 0); assert.equal(s.count('f-line'), 1);
+  assert.deepEqual(new Store(st).s.army.line, s.s.army.line);
+});
+test('a saved War Table is cleaned: wrong kinds, unknown troops, and more than you own', () => {
+  assert.deepEqual(cleanArmy(null, {}), {}); assert.deepEqual(cleanArmy({ nope: ['line'], line: 'x' }, {}), {});
+  assert.deepEqual(cleanArmy({ cavalry: ['hussar', 'line', 'ghost', 'hussar', 'hussar', 'hussar', 'drum'] }, { 'c-hussar': 1, 'c-line': 3 }).cavalry, ['hussar', null, null, 'hussar', 'hussar', null, null]);
+  const s = new Store(mem()), w = new WarTable(s); s.collect('c-line'); s.collect('c-line'); w.fill('line'); assert.equal(w.men('line').filter(Boolean).length, 8); s.tradeDuplicate('c-line'); assert.equal(w.men('line').filter(Boolean).length, 4);
 });

@@ -45,12 +45,14 @@ export class Stage {
     for (const [h, vx, vy, w] of [[c.top, 1.3, 5.2, 7], [c.bottom, -1.5, 2.4, -6]]) { h.scale.setScalar(2.7); h.position.set(0, 0, 0.1); this.scene.add(h); this.loose.push(h); this.bits.push({ m: h, v: new THREE.Vector3(vx, vy, 1), w }); }
     this.pivot.visible = true; this.grow = 0.35; this.squish.kick(-8); this.rays.material.color.set(RARITY[this.item.rarity].color);
   }
-  // Slot is the DOM box the item should sit inside.
-  layout(rect, W, H) {
-    this.rect = rect; this.cam.aspect = W / H; const need = Math.min(rect.width, rect.height * 1.05), scale = H / Math.max(60, need); this.cam.setViewOffset(W, H, W / 2 - (rect.left + rect.width / 2), H / 2 - (rect.top + rect.height / 2), W, H);
+  // Slot is the DOM box the item should sit inside. Zoom above 1 suits wide, flat things.
+  layout(rect, W, H, zoom = 1) {
+    this.rect = rect; this.cam.aspect = W / H; const need = Math.min(rect.width, rect.height * 1.05) * zoom, scale = H / Math.max(60, need); this.cam.setViewOffset(W, H, W / 2 - (rect.left + rect.width / 2), H / 2 - (rect.top + rect.height / 2), W, H);
     const d = 5 * scale; this.cam.position.set(0, d * 0.13, d); this.cam.lookAt(0, 0, 0); this.cam.far = d + 40; this.cam.updateProjectionMatrix(); this.dim.scale.setScalar(scale);
   }
   #pick(x, y) { const n = new THREE.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2); this.ray.setFromCamera(n, this.cam); return this.ray.intersectObject(this.pivot, true)[0]; }
+  // The point of the item under the finger, in the item's own space.
+  pointAt(x, y) { const h = this.item && this.#pick(x, y); if (!h) return null; this.mesh.updateWorldMatrix(true, false); return this.mesh.worldToLocal(h.point.clone()); }
   // Returns 'squish' when a soft item was hit, else 'spin'.
   down(x, y) {
     if (!this.item || this.capsule) return null; const h = this.#pick(x, y); this.last = [x, y]; this.from = [x, y];

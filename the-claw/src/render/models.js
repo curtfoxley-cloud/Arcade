@@ -10,6 +10,7 @@ import { POCKET } from './pocket.js';
 import { SQUISHIES } from './squishies.js';
 import { KAIJU } from './kaiju.js';
 import { FLIGHT } from './flight.js';
+import { HISTORY } from './history.js';
 
 export const MODELS = {
   loon({ gold } = {}) {
@@ -372,6 +373,7 @@ export const MODELS = {
   ...SQUISHIES,
   ...KAIJU,
   ...FLIGHT,
+  ...HISTORY,
 };
 
 // Merge parts into one vertex-colored geometry per material kind. Few draw calls, happy phones.
@@ -396,6 +398,8 @@ export function buildModel(item) {
   const out = { meshes, hulls, size: box3.getSize(V()), center: box3.getCenter(V()), minY: box3.min.y };
   cache.set(item.id, out); return out;
 }
+// Drops a model that will not be shown again, such as one arrangement of the War Table.
+export function forget(id) { const m = cache.get(id); if (!m) return; cache.delete(id); for (const q of m.meshes) q.geo.dispose(); }
 // Thin the points: keep the farthest vertex in each of ~60 directions. Cheap hull, same silhouette.
 function hullPoints(g) {
   const p = g.attributes.position, dirs = 64, best = Array(dirs).fill(-1e9), idx = Array(dirs).fill(0);

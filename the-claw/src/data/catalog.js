@@ -4,10 +4,13 @@ import { MACHINES } from './machines.js';
 import { PULLTAB, ticketId } from './pulltabs.js';
 import { TROPHIES } from './challenges.js';
 
+// The army as it stands in the Room, once a formation is complete.
+const MUSTERED = { line: [...Array(4).fill('line'), ...Array(4).fill('prussian'), 'drum'], square: [...Array(12).fill('line'), 'eagle'], cavalry: ['swede', 'hussar', 'hussar', 'swede', 'hussar', 'swede', 'eagle'], battery: ['gun', 'gun', 'gun', 'crew', 'crew', 'crew', 'drum'] };
 export const ITEMS = new Map();
 for (const p of PRIZES) ITEMS.set(p.id, { ...p, source: 'claw' });
 for (const s of STATIONS) {
   for (const i of s.items) ITEMS.set(i.id, { ...i, source: s.id, ...(s.stomps ? { stomp: true } : {}) });
+  for (const f of s.army?.forms ?? []) ITEMS.set(f.id, { id: f.id, name: f.name, text: f.text, model: 'wartable', opts: { form: f.form, men: MUSTERED[f.form] }, tilt: 0.35, rarity: 'rare', source: s.id, built: true, how: `Set it up on the ${s.army.name}, at ${s.name}.` });
   for (const m of s.build?.models ?? []) ITEMS.set(m.id, { ...m, rarity: 'rare', source: s.id, built: true });
 }
 
@@ -21,7 +24,7 @@ for (const t of TROPHIES) ITEMS.set(t.id, { ...t, source: 'challenge' });
 
 export const COLLECTIONS = [
   ...MACHINES.map(m => ({ id: m.id, name: m.short, machine: m.name, items: m.pool })),
-  ...STATIONS.flatMap(s => [{ id: s.id, name: s.short, items: s.items.map(i => i.id) }, ...(s.build ? [{ id: buildTab(s), name: s.build.name, items: s.build.models.map(m => m.id), station: s }] : [])]),
+  ...STATIONS.flatMap(s => [{ id: s.id, name: s.short, items: s.items.map(i => i.id) }, ...(s.build ? [{ id: buildTab(s), name: s.build.name, items: s.build.models.map(m => m.id), station: s }] : []), ...(s.army ? [{ id: `${s.id}-army`, name: 'Formations', items: s.army.forms.map(f => f.id) }] : [])]),
   { id: PULLTAB.id, name: PULLTAB.short, items: [...tickets, ...PULLTAB.trinkets].map(i => i.id) },
   { id: 'trophies', name: 'Trophies', items: TROPHIES.map(t => t.id) },
 ];
@@ -30,7 +33,7 @@ export function buildTab(s) { return s.id + '-build'; }
 // Everything on the arcade floor, grouped by type of game, left to right. `gap` is the distance between two machines.
 export const GROUPS = [
   { id: 'claws', name: 'Claw machines', how: 'Steer, drop, grab', gap: 8.8, ids: MACHINES.map(m => m.id) },
-  { id: 'capsules', name: 'Capsule machines', how: 'Turn the crank', gap: 7, ids: ['dumpling', 'northwoods', 'greatlakes', 'squishy', 'kaiju', 'flightline'] },
+  { id: 'capsules', name: 'Capsule machines', how: 'Turn the crank', gap: 7, ids: ['dumpling', 'northwoods', 'greatlakes', 'squishy', 'kaiju', 'flightline', 'history'] },
   { id: 'tabs', name: 'Pull-tabs', how: 'Tear and match', gap: 7, ids: [PULLTAB.id] },
 ];
 export const ARCADE = GROUPS.flatMap(g => g.ids);

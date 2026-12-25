@@ -11,5 +11,6 @@ export const DISPLAYS = [
   { id: 'harbor', name: 'Great Lakes Harbor', home: ['greatlakes', 'greatlakes-build'], look: { wood: '#33566b', trim: '#d9a848', back: '#c3d6e0', sign: '#16293a', ink: '#f3e3bd' } },
   { id: 'kaiju', name: 'Kaiju Display', home: ['kaiju'], look: { wood: '#22505c', trim: '#ff8a3c', back: '#f3c9a4', sign: '#1a1f2c', ink: '#ffb04a' } },
   { id: 'hangar', name: 'Flightline Hangar', home: ['flightline', 'flightline-build'], look: { wood: '#5d6876', trim: '#e4622f', back: '#b9dcea', sign: '#1d3a5c', ink: '#ffd98a' } },
+  { id: 'history', name: 'Historical Curiosity Cabinet', home: ['history', 'history-army'], look: { wood: '#4a2a1c', trim: '#d9a63e', back: '#a85a5f', sign: '#2f1a14', ink: '#f0cf7a' } },
   { id: 'tickets', name: 'Pull-Tab Wall', home: ['pulltab'], look: { wood: '#5f3472', trim: '#f4b13d', back: '#f0d8ea', sign: '#3a1a4a', ink: '#ff9ad0' } },
 ];
