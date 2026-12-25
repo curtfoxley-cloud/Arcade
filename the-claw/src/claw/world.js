@@ -126,10 +126,15 @@ export class ClawWorld {
     let won = null;
     for (const p of this.prizes) {
       const t = p.body.translation();
-      if (t.y < -0.9) (won ??= []).push(p);
+      if (t.y < -0.9 || (t.y < -0.5 && this.overHole(t) && this.#still(p))) (won ??= []).push(p);
     }
     return won;
   }
+
+  overHole({ x, z }) { const c = this.chutePos, r = this.def.chute.size / 2 + 0.06; return Math.abs(x - c.x) < r && Math.abs(z - c.z) < r; }
+  #still(p) { const v = p.body.linvel(); return Math.hypot(v.x, v.y, v.z) < 0.05; }
+  // True while any prize is on its way down the chute. A play is not over until this is false.
+  get falling() { return this.prizes.some(p => { const t = p.body.translation(); return this.overHole(t) && (t.y < -0.3 || p.body.linvel().y < -0.1); }); }
 
   // Height of whatever is directly under the claw. Drives the target ring.
   surfaceBelow(x, z) {

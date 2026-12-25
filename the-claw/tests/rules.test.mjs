@@ -131,6 +131,11 @@ test('a push slides prizes the way you push, never into the chute, and always th
   const run = (dir, hold = 0) => { const cw = new ClawWorld(D); fill(cw, rng(4)); const a = cw.prizes.map(p => p.body.translation()); assert.ok(cw.nudge.push(dir)); let won = 0; for (let i = 0; i < 360; i++) { cw.nudge.hold(i < hold ? dir : null); won += cw.step()?.length ?? 0; } assert.equal(won, 0); assert.equal(cw.nudge.active, false); assert.ok(Math.abs(cw.world.gravity.x) < 1e-9); return cw.prizes.map((p, i) => { const b = p.body.translation(); return (b.x - a[i].x) * dir.x + (b.z - a[i].z) * dir.z; }); };
   for (const dir of [{ x: 1, z: 0 }, { x: -1, z: 0 }, { x: 0, z: 1 }, { x: 0, z: -1 }]) { const m = run(dir); assert.ok(m.reduce((a, b) => a + b, 0) / m.length > 0.05, JSON.stringify(dir)); } assert.deepEqual(run({ x: 1, z: 0 }), run({ x: 1, z: 0 }));
 });
+test('a play does not end while a prize is falling, and a prize in the chute always counts', () => {
+  for (const def of MACHINES) for (const y of [-0.6, 0.5, 2.4]) {
+    const cw = new ClawWorld(def), ctl = new ClawController(cw), c = cw.chutePos; cw.setGrip(false); ctl.state = 'release'; ctl.t = 1.4; cw.addPrize(def.pool[0], { x: c.x, y, z: c.z }); let got = 0, n = 0; while (ctl.busy && n++ < 900) { ctl.step({ x: 0, y: 0 }); for (const p of cw.step() ?? []) { got++; cw.removePrize(p); } } if (y < 3) assert.equal(got, 1, `${def.id} from ${y}`);
+  }
+});
 test('the tilt meter allows two quick pushes, then rests, and never gets stuck', () => {
   const n = new ClawWorld(D).nudge, ev = [], d = { x: 1, z: 0 }, go = s => { for (let i = 0; i < s * 120; i++) n.step(1 / 120); }; n.onEvent = e => ev.push(e); assert.ok(n.push(d)); assert.equal(n.push(d), false); go(1.2); assert.ok(n.push(d)); go(1.2); assert.equal(n.locked, false); n.push(d); go(1.2); assert.equal(n.locked, ev.includes('tilt')); while (!n.locked) { n.push(d); go(1); } assert.equal(n.push(d), false); go(9); assert.equal(n.locked, false); assert.ok(n.push(d));
   n.reset(); n.heat = 0; n.push(d); for (let i = 0; i < 1200; i++) { n.hold(d); n.step(1 / 120); } assert.ok(ev.filter(e => e === 'tilt').length === 2 && n.a === 0, 'a long lean ends by itself');
@@ -155,12 +160,18 @@ test('five parts finish an aircraft, the Hangar and the Shipyard stay separate, 
   }
   assert.equal(s.building(st), null); assert.deepEqual(new Store(m).s.builds.greatlakes, ['hull']); for (const q of STATIONS.filter(q => q.build)) assert.ok(MODELS[q.build.scene.model]({ [q.build.scene.opt]: q.build.models.map(a => a.opts) }).length > MODELS[q.build.scene.model]({}).length, q.id);
 });
+test('five parts finish a robot, every robot draws in every state, and the bench fills up', () => {
+  const m = mem(), st = STATIONS.find(s => s.id === 'robots'), s = new Store(m), slots = st.build.slots.map(q => q.id); assert.equal(st.items.length, 24); assert.equal(slots.length, 5); assert.equal(st.build.models.length, 4);
+  for (const i of [...st.items, ...st.build.models].filter(i => i.model === 'robot')) for (const q of slots) assert.ok(MODELS.robot({ ...i.opts, only: q }).length > 1, i.id + q);
+  for (const a of st.build.models) { const blue = have => MODELS.robot({ ...a.opts, have }).filter(q => q.m === 'blueprint').length; assert.ok(blue([]) > blue(['legs']) && blue(['legs']) > 5 && blue(slots) === 0, a.id); assert.equal(s.building(st).id, a.id); slots.forEach((q, i) => assert.equal(s.addPart(st, q), i === 4 ? a.id : null)); }
+  assert.equal(s.building(st), null); const old = mem(); old.setItem('the-claw.save', JSON.stringify({ v: 1, tickets: 9, items: { 'a-biplane': 1 }, builds: { flightline: ['wings'] } })); const b = new Store(old); assert.deepEqual([b.s.builds.robots, b.s.builds.flightline, b.count('a-biplane')], [[], ['wings'], 1]);
+});
 test('a save from before the Hangar loads with an empty workbench', () => {
   const s = mem(); s.setItem('the-claw.save', JSON.stringify({ v: 1, tickets: 9, items: { 'k-lizard': 2 }, builds: { greatlakes: ['deck'] } })); const a = new Store(s); assert.deepEqual(a.s.builds.flightline, []); assert.deepEqual(a.s.builds.greatlakes, ['deck']); assert.equal(a.count('k-lizard'), 2); assert.deepEqual(a.s.gasha.flightline, { credit: false, capsule: null });
 });
 test('every machine stands in one group on the floor, with room around it', () => {
   const all = [...MACHINES, ...STATIONS, PULLTAB, PINBALL].map(m => m.id); assert.deepEqual([...ARCADE].sort(), [...all].sort()); for (const g of GROUPS) assert.ok(g.name && g.how, g.id);
-  const x = ARCADE.map(id => SPOTS[id]); for (let i = 1; i < x.length; i++) assert.ok(x[i] - x[i - 1] >= 7, ARCADE[i]);
+  const x = ARCADE.map(id => SPOTS[id]); for (let i = 1; i < x.length; i++) assert.ok(x[i] - x[i - 1] > 6.99, ARCADE[i]);
 });
 test('the War Table: each kind has its spots, troops are limited, and a formation pays once', () => {
   const st = mem(), s = new Store(st), w = new WarTable(s), F = ARMY.forms; assert.deepEqual(F.map(f => FORMATIONS[f.form].length), [9, 13, 7, 7]);

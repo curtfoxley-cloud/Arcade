@@ -11,6 +11,7 @@ import { SQUISHIES } from './squishies.js';
 import { KAIJU } from './kaiju.js';
 import { FLIGHT } from './flight.js';
 import { HISTORY } from './history.js';
+import { ROBOTS } from './robots.js';
 import { NORSE } from './norse.js';
 
 export const MODELS = {
@@ -374,7 +375,7 @@ export const MODELS = {
   ...SQUISHIES,
   ...KAIJU,
   ...FLIGHT,
-  ...NORSE, ...HISTORY,
+  ...NORSE, ...HISTORY, ...ROBOTS,
 };
 
 // Merge parts into one vertex-colored geometry per material kind. Few draw calls, happy phones.

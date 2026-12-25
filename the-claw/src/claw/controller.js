@@ -49,7 +49,8 @@ export class ClawController {
         T.x += dx / d * m; T.z += dz / d * m; break;
       }
       case 'hold': if (this.t > 0.35) { cw.setGrip(false); this.#go('release'); } break;
-      case 'release': if (this.t > 1.5) { this.vel.x = this.vel.z = 0; this.#go('aim'); } break;
+      // Wait for a prize that is still falling, so the result is never announced too early.
+      case 'release': if (this.t > 1.5 && (!cw.falling || this.t > 5)) { this.vel.x = this.vel.z = 0; this.#go('aim'); } break;
     }
   }
 }

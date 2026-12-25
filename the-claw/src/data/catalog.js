@@ -36,7 +36,7 @@ export function buildTab(s) { return s.id + '-build'; }
 // Everything on the arcade floor, grouped by type of game, left to right. `gap` is the distance between two machines.
 export const GROUPS = [
   { id: 'claws', name: 'Claw machines', how: 'Steer, drop, grab', gap: 8.8, ids: MACHINES.map(m => m.id) },
-  { id: 'capsules', name: 'Capsule machines', how: 'Turn the crank', gap: 7, ids: ['dumpling', 'northwoods', 'greatlakes', 'squishy', 'kaiju', 'flightline', 'history'] },
+  { id: 'capsules', name: 'Capsule machines', how: 'Turn the crank', gap: 7, ids: ['dumpling', 'northwoods', 'greatlakes', 'squishy', 'kaiju', 'flightline', 'robots', 'history'] },
   { id: 'pins', name: 'Pinball', how: 'Flip and aim', gap: 7.6, ids: [PINBALL.id] },
   { id: 'tabs', name: 'Pull-tabs', how: 'Tear and match', gap: 7, ids: [PULLTAB.id] },
 ];

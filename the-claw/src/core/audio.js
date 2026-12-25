@@ -34,6 +34,7 @@ export class Audio {
   win(big) { const n = big ? [523, 659, 784, 1047, 1319, 1568] : [523, 659, 784, 1047]; n.forEach((f, i) => this.tone(f, { t: i * 0.09, len: 0.28, gain: 0.16 })); }
   horn() { for (const [t, len] of [[0, 0.9], [1.05, 0.35], [1.5, 0.35]]) for (const f of [87, 110, 131]) this.tone(f, { t, len, gain: 0.13, type: 'sawtooth', to: f * 0.97 }); }
   flyby() { this.hiss({ len: 1.5, f: 300, to: 1500, q: 0.9, gain: 0.3 }); this.tone(92, { len: 0.8, to: 150, gain: 0.14, type: 'sawtooth' }); this.tone(150, { t: 0.8, len: 0.9, to: 70, gain: 0.14, type: 'sawtooth' }); }
+  powerup() { for (let i = 0; i < 4; i++) { this.clunk(0.5); this.hiss({ t: i * 0.16, len: 0.06, f: 1500 + i * 300, q: 3, gain: 0.22 }); this.tone(140 + i * 30, { t: i * 0.16, len: 0.08, gain: 0.16, type: 'square' }); } this.tone(70, { t: 0.7, len: 0.9, to: 420, gain: 0.14, type: 'sawtooth' }); this.tone(840, { t: 1.55, len: 0.35, gain: 0.12 }); this.tone(1260, { t: 1.65, len: 0.4, gain: 0.1 }); }
   drumroll() { for (let i = 0; i < 14; i++) this.hiss({ t: i * 0.055, len: 0.05, f: 900, q: 0.8, gain: 0.1 + i * 0.012 }); this.tone(110, { t: 0.8, len: 0.3, to: 70, gain: 0.35 }); }
   // Pinball. Hits climb a five-note scale, so a run of them turns into a tune.
   note(i) { const s = [0, 2, 4, 7, 9]; return 392 * 2 ** ((s[i % 5] + 12 * Math.floor(i / 5)) / 12); }

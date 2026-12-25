@@ -53,16 +53,20 @@ async function start() {
   // ---- Stock the claw machine ----
   const spawn = () => { cw.addPrize(nextPrize(def, cw.prizes.map(p => p.id)), ...cw.dropSpot(Math.random)); };
   const saveLayout = () => round || store.update(s => { s.claw.layouts[def.id] = cw.layout(); });
-  function restack() { while (cw.prizes.length) cw.removePrize(cw.prizes[0]); while (cw.prizes.length < def.stock) { spawn(); for (let i = 0; i < 50; i++) cw.step(); } for (let i = 0; i < 240; i++) cw.step(); sweepLost(); }
-  // A prize knocked into the chute during a restack, or lost through a wall, is replaced.
-  function sweepLost() { const lost = []; for (const p of [...cw.prizes]) { const t = p.body.translation(); if (t.y < -0.5 || Math.abs(t.x) > def.width / 2 + 0.3 || Math.abs(t.z) > def.depth / 2 + 0.3 || !(t.y < 9)) { lost.push(p.id); cw.removePrize(p); } } return lost; }
+  function restack() { while (cw.prizes.length) cw.removePrize(cw.prizes[0]); while (cw.prizes.length < def.stock) { spawn(); runOn(50); } runOn(240); sweepLost(); }
+  // Runs the machine ahead and returns whatever went down the chute.
+  const runOn = n => { const out = []; while (n-- > 0) for (const p of cw.step() ?? []) { out.push(p.id); cw.removePrize(p); } return out; };
+  // A prize lost through a wall is replaced. One in the chute is not lost. It is on its way to the player.
+  function sweepLost() { const lost = []; for (const p of [...cw.prizes]) { const t = p.body.translation(); if ((t.y < -0.5 && !cw.overHole(t)) || t.y < -4 || Math.abs(t.x) > def.width / 2 + 0.3 || Math.abs(t.z) > def.depth / 2 + 0.3 || !(t.y < 9)) { lost.push(p.id); cw.removePrize(p); } } return lost; }
   // Swaps the machine's prizes for a round's, and back again from the save.
   const park = () => { while (cw.prizes.length) cw.removePrize(cw.prizes[0]); cw.target = { ...cw.home }; ctl.vel.x = ctl.vel.z = 0; cw.nudge.reset(); cw.world.gravity = cw.nudge.gravity(18); };
   function startRound(d) { const b = bays.find(q => q.def.id === d.machine); use(b); saveLayout(); round = new Round(d); park(); cw.loadLayout(roundLayout(def, d)); for (let i = 0; i < 60; i++) cw.step(); }
-  function endRound() { if (!round) return; round = null; park(); cw.loadLayout(store.s.claw.layouts[def.id]); for (let i = 0; i < 60; i++) cw.step(); sweepLost(); while (cw.prizes.length < def.stock) spawn(); for (let i = 0; i < 200; i++) cw.step(); saveLayout(); }
+  function endRound() { if (!round) return; round = null; park(); cw.loadLayout(store.s.claw.layouts[def.id]); landed(runOn(60)); sweepLost(); while (cw.prizes.length < def.stock) spawn(); runOn(200); saveLayout(); }
+  // Prizes that were still falling when the game closed. They are paid out here, and home mentions them.
+  const late = [], landed = ids => { for (const id of ids) { store.collect(id); store.update(s => { s.tickets += RARITY[ITEMS.get(id).rarity].tickets; s.stats.wins++; }); late.push(ITEMS.get(id).name); } };
   for (const b of [...bays].reverse()) {
     use(b); const saved = store.s.claw.stocked === STOCKED ? store.s.claw.layouts[def.id] : null;
-    if (saved?.length) { cw.loadLayout(saved); for (let i = 0; i < 60; i++) cw.step(); sweepLost(); while (cw.prizes.length < def.stock) { spawn(); for (let i = 0; i < 60; i++) cw.step(); } } else restack();
+    if (saved?.length) { cw.loadLayout(saved); landed(runOn(120)); sweepLost(); while (cw.prizes.length < def.stock) { spawn(); runOn(60); } } else restack();
     saveLayout();
   }
   store.update(s => { s.claw.stocked = STOCKED; });
@@ -103,7 +107,7 @@ async function start() {
 
   // ---- Modes ----
   const home = { name: 'home', id: 'home', menu: true, world: true, focus: 'claw',
-    enter() { this.frame(); const n = challenges.waiting.length; if (n > (this.told ?? 0)) toast(n > 1 ? `${n} challenges are done. Your tickets are waiting in Challenges.` : `Challenge done: ${challenges.waiting[0].name}. Your tickets are waiting in Challenges.`, 3600); this.told = n; }, frame() { const at = SPOTS[document.activeElement?.dataset?.go]; const n = $('spots'), room = n.scrollWidth - n.clientWidth, lean = at != null ? at / MID - 1 : room > 4 ? n.scrollLeft / room * 2 - 1 : 0; const drop = innerHeight < 480 ? 0.6 : 0; view.aim(V(MID + lean * (REACH + 0.6), 7.2 - drop, 31), V(MID + lean * REACH, 5.7 - drop, 0), { width: innerWidth < innerHeight ? 41 : 37 }); view.lightOn(MID, 0, true); },
+    enter() { this.frame(); if (late.length) { toast(`Landed while you were out: ${late.join(', ')}. It is in your collection.`, 5200); late.length = 0; this.told = challenges.waiting.length; return; } const n = challenges.waiting.length; if (n > (this.told ?? 0)) toast(n > 1 ? `${n} challenges are done. Your tickets are waiting in Challenges.` : `Challenge done: ${challenges.waiting[0].name}. Your tickets are waiting in Challenges.`, 3600); this.told = n; }, frame() { const at = SPOTS[document.activeElement?.dataset?.go]; const n = $('spots'), room = n.scrollWidth - n.clientWidth, lean = at != null ? at / MID - 1 : room > 4 ? n.scrollLeft / room * 2 - 1 : 0; const drop = innerHeight < 480 ? 0.6 : 0; view.aim(V(MID + lean * (REACH + 0.6), 7.2 - drop, 31), V(MID + lean * REACH, 5.7 - drop, 0), { width: innerWidth < innerHeight ? 41 : 37 }); view.lightOn(MID, 0, true); },
     // The ticket art needs small pictures of prizes. Make one now and then while nothing else is going on.
     warm: [...new Set(PULLTAB.designs.flatMap(d => d.symbols))], idle: 0,
     update() { this.frame(); if (this.warm.length && ++this.idle > 90 && this.idle % 12 === 0) view.icon(ITEMS.get(this.warm.pop())); for (const q of stalls) q.disp.update(1 / 60); }, action(a) { if (a === 'menu') go('settings'); } };
@@ -125,6 +129,7 @@ async function start() {
     meter() { const n = cw.nudge, h = Math.round(n.heat); if (h === this.heat && n.locked === this.wasLocked) return; this.heat = h; this.wasLocked = n.locked; const t = $('tilt'); t.hidden = !h; t.classList.toggle('off', n.locked); $('push').classList.toggle('off', n.locked); t.firstElementChild.textContent = n.locked ? 'TILT' : 'Tilt'; t.querySelector('i').style.transform = `scaleX(${h / 100})`; },
     action(a) {
       if (PUSHES[a]) { cw.nudge.push(this.side(a)); return; }
+      if (cw.falling && !ctl.busy && a !== 'y') { toast('Something is still falling. One second.', 1200); return; }
       if (a === 'confirm') {
         if (ctl.state === 'lower') { ctl.grab(); audio.press(); return; } if (ctl.busy) return;
         if (ctl.overChute) { toast('That is the chute. Move over a prize first.'); return; }
@@ -138,8 +143,7 @@ async function start() {
       store.update(s => { s.claw.inPlay = 0; }); const lost = sweepLost(), won = this.result; this.result = [];
       if (round) { this.roundPlay(won, lost); return; } while (cw.prizes.length < def.stock) spawn();
       if (!won.length) { toast(pick(MISS)); audio.miss(); this.settle = 2; return; }
-      const queue = won.map(id => this.keep(id));
-      this.settle = 0; for (let i = 0; i < 200; i++) cw.step(); saveLayout(); go('reveal', { queue, back: 'claw' });
+      this.settle = 0; won.push(...runOn(200)); const queue = won.map(id => this.keep(id)); saveLayout(); go('reveal', { queue, back: 'claw' });
     },
     // Every prize is yours, in a round or not.
     keep(id) { const isNew = store.collect(id), t = RARITY[ITEMS.get(id).rarity].tickets; store.update(s => { s.tickets += t; s.stats.wins++; }); return { item: ITEMS.get(id), isNew, gain: `+${t} tickets` }; },
@@ -149,12 +153,12 @@ async function start() {
       if (hit) { audio.coin(); toast(`${ITEMS.get(won[0]).name}. ${round.have} of ${round.def.goal.count}.`, 1600); } else if (won.length) { audio.coin(); toast(`${ITEMS.get(won[0]).name}. Yours to keep, but not on the list.`, 2000); } else { audio.miss(); toast(pick(MISS), 1500); }
     },
     update(dt) {
-      if (round) { const m = input.axes; if (Math.hypot(m.x, m.y) > 0.1) round.start(); round.tick(dt); this.bar(); if (!ctl.busy && round.state === 'lost') { this.roundOver(); return; } }
+      if (round) { const m = input.axes; if (Math.hypot(m.x, m.y) > 0.1) round.start(); round.tick(dt); this.bar(); if (!ctl.busy && !cw.falling && !this.result.length && round.state === 'lost') { this.roundOver(); return; } }
       this.acc = Math.min(this.acc + dt, 0.05); const ax = input.axes, c = Math.cos(this.yaw), s = Math.sin(this.yaw), axes = { x: ax.x * c + ax.y * s, y: -ax.x * s + ax.y * c };
       if (!ctl.busy) this.goal = Math.max(-1.4, Math.min(1.4, this.goal + input.look.x * dt * 2.2));
       this.yaw += (this.goal - this.yaw) * (1 - Math.exp(-dt * 8));
-      { const a = Object.keys(PUSHES).find(k => input.held(k)); cw.nudge.hold(a ? this.side(a) : null); if (cw.nudge.active) { this.fresh = 3; if (!ctl.busy) this.settle = 2.5; } else this.fresh = Math.max(0, (this.fresh ?? 0) - dt); this.meter(); }
-      while (this.acc >= STEP) { this.acc -= STEP; const was = ctl.state; ctl.step(axes); const won = cw.step(); if (won) for (const p of won) { cw.removePrize(p); if (was !== 'aim' || this.result.length || this.fresh > 0) { this.result.push(p.id); audio.clunk(1); input.rumble(120, 0.8); } } if ((was === 'release' && ctl.state === 'aim') || (was === 'aim' && this.result.length)) { this.finish(); if (mode !== claw) return; } }
+      { const a = Object.keys(PUSHES).find(k => input.held(k)); cw.nudge.hold(a ? this.side(a) : null); if (cw.nudge.active && !ctl.busy) this.settle = 2.5; this.meter(); }
+      while (this.acc >= STEP) { this.acc -= STEP; const was = ctl.state; ctl.step(axes); const won = cw.step(); if (won) for (const p of won) { cw.removePrize(p); this.result.push(p.id); audio.clunk(1); input.rumble(120, 0.8); } if ((was === 'release' && ctl.state === 'aim') || (was === 'aim' && this.result.length)) { this.finish(); if (mode !== claw) return; } }
       if (this.settle > 0 && (this.settle -= dt) <= 0) { sweepLost(); saveLayout(); }
       const v = cw.hub.linvel(); audio.motor(Math.hypot(v.x, v.y, v.z)); this.camera(); this.showAll(Math.abs(this.yaw) < 0.25); view.lightOn(bay.x);
     },
@@ -364,6 +368,6 @@ async function start() {
   let last = performance.now(), run = true; const loop = n => { if (run) { const dt = Math.min(0.1, (n - last) / 1000); last = n; frame(dt); } requestAnimationFrame(loop); };
   frame(1 / 60); $('boot').classList.add('gone'); requestAnimationFrame(loop);
   // Handle for automated tests and for poking around in the console.
-  globalThis.theClaw = { store, get cw() { return cw; }, get ctl() { return ctl; }, bays, use, stalls, useStall, get disp() { return disp; }, view, stage, input, go, frame, room, shelves, challenges, startRound, pinWorld, pinRules, pinball, pin, get round() { return round; }, pause: v => { run = !v; }, get mode() { return mode.name; } };
+  globalThis.theClaw = { store, get cw() { return cw; }, get ctl() { return ctl; }, bays, use, stalls, useStall, get disp() { return disp; }, view, stage, input, go, frame, room, shelves, challenges, startRound, rounds: ROUNDS, pinWorld, pinRules, pinball, pin, get round() { return round; }, pause: v => { run = !v; }, get mode() { return mode.name; } };
 }
 start().catch(e => { console.error(e); document.querySelector('#boot p').textContent = 'The arcade could not start. ' + (e?.message ?? e); });
