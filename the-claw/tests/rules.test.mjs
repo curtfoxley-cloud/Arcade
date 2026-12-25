@@ -137,3 +137,10 @@ test('every squishy gives, settles back to its own shape, and foam rises slower 
   const rise = i => { const s = new Squish(i.squish); s.press = 1; for (let k = 0; k < 90; k++) s.update(1 / 60); const deep = s.c; assert.ok(deep > 0.12, i.id); s.release(); let half = 0; for (let k = 0; k < 900; k++) { s.update(1 / 60); assert.ok(s.scaleY > 0.2 && s.scaleY < 1.5 && Math.abs(s.x) < 1.2, i.id); if (!half && s.c < deep / 2) half = k; } assert.ok(Math.abs(s.c) < 0.02 && Math.abs(s.x) < 0.02, `${i.id} settles ${s.c} ${s.x}`); return half; };
   const st = STATIONS.find(q => q.id === 'squishy'), T = Object.fromEntries(st.items.map(i => [i.id, rise(i)])); for (const i of STATIONS[0].items) rise(i); assert.ok(T['sq-sleepcat'] > T['sq-berry'] * 3, JSON.stringify(T)); assert.equal(new Set(st.items.map(i => JSON.stringify(i.squish))).size, st.items.length); for (const i of st.items) assert.ok(i.feel, i.id);
 });
+test('every monster stands clear of its city, and the odds and prizes match', () => {
+  const st = STATIONS.find(q => q.id === 'kaiju'); assert.equal(st.items.length, 19); assert.equal(Object.values(st.odds).reduce((a, b) => a + b, 0), 100);
+  for (const i of st.items) {
+    assert.ok(ITEMS.get(i.id).stomp, i.id); const n = only => buildModel({ ...i, id: `${i.id}:${only}`, opts: { ...i.opts, only } }).group?.children.length ?? 1; assert.ok(n('body') > 0, i.id);
+    if (!i.opts?.city) continue; const all = MODELS[i.model](i.opts).length, body = MODELS[i.model]({ ...i.opts, only: 'body' }).length, city = MODELS[i.model]({ ...i.opts, only: 'city' }).length; assert.ok(body > 0 && city > 20 && body + city === all, i.id);
+  }
+});

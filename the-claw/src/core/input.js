@@ -38,7 +38,7 @@ export class Input {
     }
     this.pad = nowHeld;
     for (const a of nowHeld) if (!was.has(a) && !DIRS.includes(a)) this.onAction(a);
-    // Stick and D-pad both walk menus, with key-repeat.
+    // Stick and D-pad both walk menus, with key-repeat. `now` is game time, so one slow frame cannot turn a tap into a hold.
     for (const d of DIRS) {
       const s = this.stick, on = nowHeld.has(d) || (d === 'left' && s.x < -0.55) || (d === 'right' && s.x > 0.55) || (d === 'up' && s.y < -0.55) || (d === 'down' && s.y > 0.55);
       if (!on) this.repeat[d] = 0; else if (!this.repeat[d]) { this.repeat[d] = now + 380; this.onAction(d); } else if (now > this.repeat[d]) { this.repeat[d] = now + 120; this.onAction(d, true); }

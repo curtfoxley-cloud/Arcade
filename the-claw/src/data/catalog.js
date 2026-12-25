@@ -7,7 +7,7 @@ import { TROPHIES } from './challenges.js';
 export const ITEMS = new Map();
 for (const p of PRIZES) ITEMS.set(p.id, { ...p, source: 'claw' });
 for (const s of STATIONS) {
-  for (const i of s.items) ITEMS.set(i.id, { ...i, source: s.id });
+  for (const i of s.items) ITEMS.set(i.id, { ...i, source: s.id, ...(s.stomps ? { stomp: true } : {}) });
   for (const m of s.build?.models ?? []) ITEMS.set(m.id, { ...m, rarity: 'rare', source: s.id, built: true });
 }
 
@@ -28,5 +28,5 @@ export const COLLECTIONS = [
 export function buildTab(s) { return s.id + '-build'; }
 
 // Where everything stands, left to right.
-export const ARCADE = ['northstar', 'dumpling', 'iceshack', 'northwoods', 'greatlakes', 'pulltab', 'squishy'];
+export const ARCADE = ['northstar', 'dumpling', 'iceshack', 'northwoods', 'greatlakes', 'pulltab', 'squishy', 'kaiju'];
 export { PRIZES, STATIONS, MACHINES, PULLTAB };

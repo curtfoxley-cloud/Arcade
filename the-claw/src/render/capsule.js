@@ -1,4 +1,4 @@
-// Capsules: a colored cup, and a lid that fits the station. Styles: 'wrapper', 'acorn', 'float', 'puff'.
+// Capsules: a colored cup, and a lid that fits the station. Styles: 'wrapper', 'acorn', 'float', 'puff', 'egg'.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { plain } from './materials.js';
@@ -12,6 +12,8 @@ const kit = q => {
     wrapper: { lid: [bent(dome(R, Math.max(30, n(40)), n(12)), (x, y, z) => { const t = Math.min(1, y / R * 1.6), k = 1 - t * 0.13 * (0.5 + 0.5 * Math.cos((Math.atan2(z, x) + y * 3) * 10)); return [x * k, y * (y > R * 0.97 ? 1.09 : 1), z * k]; })], tint: [] },
     // A bumpy brown cap with a stem.
     acorn: { lid: [bent(dome(R * 1.07, n(44), n(16)), (x, y, z) => { const k = 1 + 0.035 * Math.cos(Math.atan2(z, x) * 14 + y * 22) * Math.cos(y * 40); return [x * k, y * 0.86, z * k]; }), new THREE.CylinderGeometry(0.028, 0.04, 0.13, 8).translate(0.01, 0.31, 0)], tint: [] },
+    // The top of a speckled egg, cracked around the edge.
+    egg: { lid: [bent(dome(R, Math.max(28, n(36)), n(12)), (x, y, z) => { const a = Math.atan2(z, x); return [x, y * 1.4 + (y < R * 0.12 ? 0.018 * Math.cos(a * 14) : 0), z]; })], tint: [[0.6, 0.5], [2.2, 0.9], [3.7, 0.4], [5.1, 0.75], [1.4, 1.2], [4.4, 1.15]].map(([a, e]) => new THREE.SphereGeometry(0.045, n(8), n(6)).translate(Math.cos(a) * Math.cos(e) * R * 0.97, Math.sin(e) * R * 1.35, Math.sin(a) * Math.cos(e) * R * 0.97)) },
     // A lumpy little cloud.
     puff: { lid: [dome(R * 0.98, n(24), n(8)), ...[0, 1, 2, 3, 4].map(i => new THREE.SphereGeometry(R * 0.42, n(14), n(10)).translate(Math.cos(i * 1.2566) * R * 0.62, R * 0.42, Math.sin(i * 1.2566) * R * 0.62)), new THREE.SphereGeometry(R * 0.5, n(14), n(10)).translate(0, R * 0.78, 0)], tint: [] },
     // A white cap with a stripe and a ring to grab.
@@ -19,7 +21,7 @@ const kit = q => {
   };
 };
 const FINE = kit(1), COARSE = kit(0.5), both = { side: THREE.DoubleSide };
-const LID = { wrapper: plain('#fbe6c4', { roughness: 0.4, ...both }), puff: plain('#fdf7ff', { roughness: 0.6, ...both }), acorn: plain('#8a5a30', { roughness: 0.85, ...both }), float: plain('#f6f2e6', { roughness: 0.35, ...both }) }, cups = new Map();
+const LID = { wrapper: plain('#fbe6c4', { roughness: 0.4, ...both }), egg: plain('#f3ead2', { roughness: 0.5, ...both }), puff: plain('#fdf7ff', { roughness: 0.6, ...both }), acorn: plain('#8a5a30', { roughness: 0.85, ...both }), float: plain('#f6f2e6', { roughness: 0.35, ...both }) }, cups = new Map();
 export function capsuleMesh(color, style = 'wrapper') {
   if (!cups.has(color)) cups.set(color, plain(color, { roughness: 0.3, ...both })); const m = cups.get(color), g = new THREE.Group(), K = FINE[style], set = (geos, mat) => geos.map(q => { const o = new THREE.Mesh(q, mat); o.castShadow = true; return o; });
   g.top = new THREE.Group(); g.bottom = new THREE.Group(); g.top.add(...set(K.lid, LID[style]), ...set(K.tint, m)); g.bottom.add(...set(FINE.cup, m)); g.add(g.top, g.bottom); return g;
