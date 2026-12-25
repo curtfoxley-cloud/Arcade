@@ -28,5 +28,5 @@ export const COLLECTIONS = [
 export function buildTab(s) { return s.id + '-build'; }
 
 // Where everything stands, left to right.
-export const ARCADE = ['northstar', 'dumpling', 'iceshack', 'northwoods', 'greatlakes', 'pulltab', 'squishy', 'kaiju'];
+export const ARCADE = ['northstar', 'dumpling', 'iceshack', 'northwoods', 'greatlakes', 'pulltab', 'squishy', 'kaiju', 'flightline'];
 export { PRIZES, STATIONS, MACHINES, PULLTAB };

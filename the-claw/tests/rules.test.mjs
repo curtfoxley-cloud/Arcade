@@ -144,3 +144,14 @@ test('every monster stands clear of its city, and the odds and prizes match', ()
     if (!i.opts?.city) continue; const all = MODELS[i.model](i.opts).length, body = MODELS[i.model]({ ...i.opts, only: 'body' }).length, city = MODELS[i.model]({ ...i.opts, only: 'city' }).length; assert.ok(body > 0 && city > 20 && body + city === all, i.id);
   }
 });
+test('five parts finish an aircraft, the Hangar and the Shipyard stay separate, and every part draws', () => {
+  const m = mem(), st = STATIONS.find(s => s.id === 'flightline'), lakes = STATIONS.find(s => s.id === 'greatlakes'), s = new Store(m), slots = st.build.slots.map(q => q.id); assert.equal(st.items.length, 39); assert.equal(slots.length, 5);
+  s.addPart(lakes, 'hull'); for (const a of st.build.models) {
+    const all = MODELS.plane(a.opts); for (const q of slots) assert.ok(MODELS.plane({ ...a.opts, only: q }).length > 0, a.id + q); const none = MODELS.plane({ ...a.opts, have: [] }).filter(q => q.m === 'blueprint').length, full = MODELS.plane({ ...a.opts, have: slots }).filter(q => q.m === 'blueprint').length; assert.ok(none > 5 && none <= all.length && full === 0, a.id);
+    assert.equal(s.building(st).id, a.id); slots.forEach((q, i) => assert.equal(s.addPart(st, q), i === 4 ? a.id : null));
+  }
+  assert.equal(s.building(st), null); assert.deepEqual(new Store(m).s.builds.greatlakes, ['hull']); for (const q of STATIONS.filter(q => q.build)) assert.ok(MODELS[q.build.scene.model]({ [q.build.scene.opt]: q.build.models.map(a => a.opts) }).length > MODELS[q.build.scene.model]({}).length, q.id);
+});
+test('a save from before the Hangar loads with an empty workbench', () => {
+  const s = mem(); s.setItem('the-claw.save', JSON.stringify({ v: 1, tickets: 9, items: { 'k-lizard': 2 }, builds: { greatlakes: ['deck'] } })); const a = new Store(s); assert.deepEqual(a.s.builds.flightline, []); assert.deepEqual(a.s.builds.greatlakes, ['deck']); assert.equal(a.count('k-lizard'), 2); assert.deepEqual(a.s.gasha.flightline, { credit: false, capsule: null });
+});

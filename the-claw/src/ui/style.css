@@ -105,4 +105,4 @@ input[type=range]{accent-color:var(--must);height:36px;width:100%;margin:0;touch
 @media(max-height:480px){#push{width:132px;height:132px;bottom:calc(var(--b) + 92px)}#tilt div{width:110px}}
 @media(max-aspect-ratio:1/1){#push{bottom:calc(var(--b) + 222px);width:138px;height:138px}#tilt{left:var(--l);transform:none;bottom:calc(var(--b) + 178px)}#tilt div{width:84px}}
 #cdText{white-space:pre-line}
-@media(min-height:481px) and (min-aspect-ratio:1/1){#home nav{grid-auto-columns:minmax(143px,1fr);gap:10px}#home .big{padding:10px}.big b{font-size:19.5px;white-space:nowrap}.big span{font-size:14.5px}}
+@media(min-height:481px) and (min-aspect-ratio:1/1){#home nav{grid-auto-columns:minmax(152px,1fr);gap:10px}#home .big{padding:10px}.big b{font-size:19.5px;white-space:nowrap}.big span{font-size:14.5px}}

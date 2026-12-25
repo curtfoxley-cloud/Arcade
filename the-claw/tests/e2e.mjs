@@ -1,6 +1,6 @@
 // Drives the built game in Chromium with a fake gamepad, real touch events, and the keyboard.
 // Run: node tests/e2e.mjs [path to chromium]. Writes screenshots to shots/.
-// ONLY=claw|ice|gasha|fleet|pull|collection|room|challenges|push|squishy|kaiju|phone runs one part. The parts are independent, so they can run side by side.
+// ONLY=claw|ice|gasha|fleet|pull|collection|room|challenges|push|squishy|kaiju|flight|phone runs one part. The parts are independent, so they can run side by side.
 import { chromium } from 'playwright-core'; import { mkdirSync } from 'node:fs'; import assert from 'node:assert/strict';
 mkdirSync('shots', { recursive: true });
 const exe = process.argv[2] ?? process.env.CHROMIUM ?? '/opt/pw-browsers/chromium', url = 'file://' + new URL('../dist/index.html', import.meta.url).pathname;
@@ -18,7 +18,7 @@ const get = (p, f) => p.evaluate(f), press = async (p, i) => { await p.evaluate(
 // Steer with the stick toward the easiest-looking prize.
 const steer = async (p, set) => { for (let i = 0; i < 80; i++) { const d = await get(p, () => { const { cw, ctl } = theClaw; const T = cw.prizes.map(q => q.body.translation()); globalThis.goal ??= T.map(u => [u, Math.min(...T.filter(v => v !== u).map(v => Math.hypot(u.x - v.x, u.z - v.z) + Math.max(0, u.y - v.y))) + u.y * 0.8]).filter(([u]) => Math.abs(u.x) < 2.3 && Math.abs(u.z) < 1.4).sort((a, b) => b[1] - a[1])[0][0]; return [goal.x - cw.target.x, goal.z - cw.target.z]; }); if (Math.hypot(...d) < 0.06) break; await set(d.map(n => Math.max(-1, Math.min(1, n * 2.5)))); await adv(p, 0.05); } await set([0, 0]); await adv(p, 0.3); await p.evaluate(() => { goal = undefined; }); };
 
-const only = process.env.ONLY, parts = ['claw', 'ice', 'gasha', 'fleet', 'pull', 'collection', 'room', 'challenges', 'push', 'squishy', 'kaiju', 'phone']; assert.ok(!only || parts.includes(only), 'ONLY must be one of ' + parts); const runs = n => !only || only === n; let p, deck;
+const only = process.env.ONLY, parts = ['claw', 'ice', 'gasha', 'fleet', 'pull', 'collection', 'room', 'challenges', 'push', 'squishy', 'kaiju', 'flight', 'phone']; assert.ok(!only || parts.includes(only), 'ONLY must be one of ' + parts); const runs = n => !only || only === n; let p, deck;
 // Each Steam Deck part starts from a new save at 1280x800, gamepad only, with the first machine focused on the home screen.
 const openDeck = async () => { deck = await b.newContext({ viewport: { width: 1280, height: 800 } }); p = await open(deck); await p.evaluate(() => { padOn = true; }); await adv(p, 0.5); await press(p, 15); await press(p, 14); };
 const stick = d => p.evaluate(d => { fakePad.axes[0] = d[0]; fakePad.axes[1] = d[1]; }, d);
@@ -131,6 +131,14 @@ if (runs('kaiju')) {
   const ph = await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }); p = await open(ph); await p.evaluate(() => { theClaw.store.update(s => { s.items['k-lizard'] = 1; }); }); await adv(p, 0.3); await p.tap('[data-go=kaiju]'); await adv(p, 0.5); assert.equal(await get(p, () => theClaw.mode), 'gasha'); await shot(p, 'phone-kaiju');
   await p.evaluate(() => theClaw.go('collection', { tab: 'kaiju', id: 'k-lizard' })); await adv(p, 0.8); const at = await get(p, () => { const st = theClaw.stage, v = st.mesh.getWorldPosition(st.mesh.position.clone()); v.y += 0.6; v.project(st.cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; });
   await p.touchscreen.tap(...at); await adv(p, 0.15); assert.ok(await get(p, () => theClaw.stage.air > 0.1), 'a tap did not stomp'); await shot(p, 'phone-stomp'); await adv(p, 1.5); assert.equal(await get(p, () => theClaw.store.s.stats.stomps), 1); await ph.close();
+}
+// The Hangar: the last part finishes an aircraft, and it survives a reload.
+if (runs('flight')) {
+  await openDeck(); for (let i = 0; i < 8; i++) await press(p, 15); await adv(p, 0.5); await shot(p, 'flight-home'); await press(p, 0); assert.equal(await get(p, () => theClaw.disp.station.id), 'flightline'); await p.evaluate(() => { theClaw.store.update(s => { s.builds.flightline = ['fuselage', 'wings', 'tail', 'engine']; }); Math.random = () => 0; }); await press(p, 0);
+  const hold = on => p.evaluate(on => { fakePad.buttons[0].pressed = on; }, on); await hold(true); await adv(p, 1.8); await hold(false); await adv(p, 4.5); assert.ok(await get(p, () => theClaw.disp.landed)); await press(p, 0); await adv(p, 0.2); await shot(p, 'flight-capsule'); await hold(true); await adv(p, 1.4); await hold(false); await adv(p, 1.5);
+  const name = () => p.textContent('#rvName'); assert.equal(await name(), 'Biplane'); await press(p, 0); await adv(p, 1); assert.equal(await name(), 'Display Stand'); await press(p, 0); await adv(p, 1); assert.equal(await name(), 'Model 3 Layover'); await shot(p, 'flight-done'); await press(p, 0); assert.equal(await mode(), 'gasha');
+  await press(p, 3); await adv(p, 0.5); assert.equal(await mode(), 'collection'); await press(p, 13); await press(p, 0); await adv(p, 0.8); assert.equal(await p.textContent('#cdName'), 'Your hangar'); await shot(p, 'flight-hangar'); await p.close(); p = await open(deck); assert.deepEqual(await get(p, () => [theClaw.store.count('h-layover'), theClaw.store.count('a-biplane'), theClaw.store.s.builds.flightline.length]), [1, 1, 0]); await deck.close();
+  const ph = await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }); p = await open(ph); await adv(p, 0.3); await p.tap('[data-go=flightline]'); await p.waitForTimeout(200); assert.equal(await mode(), 'gasha'); await adv(p, 0.6); await shot(p, 'phone-flight'); await p.tap('#yardBtn'); await adv(p, 0.6); assert.equal(await mode(), 'collection'); await shot(p, 'phone-hangar'); await ph.close();
 }
 if (runs('phone')) {
 // 6. Android phone, landscape, touch only.
