@@ -5,7 +5,7 @@ export const PINBALL = {
   points: { bumper: 500, sling: 150, spinner: 400, lane: 1000, lanes: 5000, drop: 1500, drops: 10000, hammer: 1500, hammers: 10000, orbit: 4000, ramp: 6000, serpent: 1000, hall: 5000, skill: 10000, saga: 30000, valhalla: 100000, ragnarok: 15000, jackpot: 20000, superJackpot: 60000, perHit: 100 },
   combo: { time: 6, most: 5 }, hammerTime: 20, serpentHits: [10, 16, 22], maxBonus: 6, multiball: 3, jackpots: 3,
   // Tickets for a finished game: the best line you reach.
-  payout: [{ score: 0, tickets: 1 }, { score: 60000, tickets: 2 }, { score: 200000, tickets: 4 }, { score: 500000, tickets: 7 }, { score: 1000000, tickets: 12 }, { score: 2000000, tickets: 20 }],
+  payout: [{ score: 0, tickets: 2 }, { score: 60000, tickets: 4 }, { score: 200000, tickets: 6 }, { score: 500000, tickets: 10 }, { score: 1000000, tickets: 15 }, { score: 2000000, tickets: 25 }],
   // The mead hall starts these, in order. Each one asks for a few shots before the time runs out.
   sagas: [
     { id: 'shields', name: 'Shield Wall', task: 'Hit the shields', on: ['bumper'], count: 12, time: 45, light: 'bumper' },

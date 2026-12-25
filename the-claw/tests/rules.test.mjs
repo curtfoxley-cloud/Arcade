@@ -161,7 +161,7 @@ test('five parts finish an aircraft, the Hangar and the Shipyard stay separate, 
   assert.equal(s.building(st), null); assert.deepEqual(new Store(m).s.builds.greatlakes, ['hull']); for (const q of STATIONS.filter(q => q.build)) assert.ok(MODELS[q.build.scene.model]({ [q.build.scene.opt]: q.build.models.map(a => a.opts) }).length > MODELS[q.build.scene.model]({}).length, q.id);
 });
 test('five parts finish a robot, every robot draws in every state, and the bench fills up', () => {
-  const m = mem(), st = STATIONS.find(s => s.id === 'robots'), s = new Store(m), slots = st.build.slots.map(q => q.id); assert.equal(st.items.length, 24); assert.equal(slots.length, 5); assert.equal(st.build.models.length, 4);
+  const m = mem(), st = STATIONS.find(s => s.id === 'robots'), s = new Store(m), slots = st.build.slots.map(q => q.id); assert.equal(st.items.length, 35); assert.equal(slots.length, 5); assert.equal(st.build.models.length, 6);
   for (const i of [...st.items, ...st.build.models].filter(i => i.model === 'robot')) for (const q of slots) assert.ok(MODELS.robot({ ...i.opts, only: q }).length > 1, i.id + q);
   for (const a of st.build.models) { const blue = have => MODELS.robot({ ...a.opts, have }).filter(q => q.m === 'blueprint').length; assert.ok(blue([]) > blue(['legs']) && blue(['legs']) > 5 && blue(slots) === 0, a.id); assert.equal(s.building(st).id, a.id); slots.forEach((q, i) => assert.equal(s.addPart(st, q), i === 4 ? a.id : null)); }
   assert.equal(s.building(st), null); const old = mem(); old.setItem('the-claw.save', JSON.stringify({ v: 1, tickets: 9, items: { 'a-biplane': 1 }, builds: { flightline: ['wings'] } })); const b = new Store(old); assert.deepEqual([b.s.builds.robots, b.s.builds.flightline, b.count('a-biplane')], [[], ['wings'], 1]);
@@ -229,4 +229,13 @@ test('capsules at rest stop costing work, and wake up for the crank', () => {
   let r = 7; const d = new Dispenser(STATIONS[0], () => (r = r * 16807 % 2147483647) / 2147483647); for (let i = 0; i < 1200 && d.still <= 40; i++) d.update(1 / 60); assert.ok(d.still > 40, 'the capsules never came to rest');
   d.unlocked = true; let got = null; for (let i = 0; i < 700 && !got; i++) { if (d.unlocked) d.turn(0.12); got = d.update(1 / 60); } assert.equal(got, 'landed');
 });
-
+test('tickets from new finds, sales, collection marks, the daily visit, and the carpet', async () => {
+  const { BONUS } = await import('../src/data/bonuses.js'), { COLLECTIONS } = await import('../src/data/catalog.js'), m = mem(), s = new Store(m), st = STATIONS[0], id = st.items.find(i => i.rarity === 'common').id;
+  assert.equal(s.daily(), 0, 'a new game already has its tickets'); assert.equal(s.daily('2030-01-02'), BONUS.daily); assert.equal(s.daily('2030-01-02'), 0); let t = s.s.tickets; assert.equal(t, 15 + BONUS.daily);
+  assert.deepEqual(s.discover(id), { isNew: true, tickets: RARITY.common.find }); assert.equal(s.sellDuplicate(id), 0, 'the last one is not for sale'); assert.deepEqual(s.discover(id), { isNew: false, tickets: 0 }); assert.equal(s.sellDuplicate(id), RARITY.common.sell); assert.equal(s.count(id), 1); assert.equal(s.s.tickets, t += RARITY.common.find + RARITY.common.sell);
+  assert.deepEqual(s.payMarks(), []); for (const i of st.items.slice(0, Math.ceil(st.items.length / 2))) s.s.items[i.id] = 1; assert.equal(s.payMarks().length, 2); assert.equal(s.payMarks().length, 0); assert.equal(s.s.tickets, t += 25); for (const i of st.items) s.s.items[i.id] = 1; assert.deepEqual(s.payMarks().map(q => q.tickets), [20, 40]); t += 60;
+  for (let i = 0; i < 30; i++) s.played('kaiju'); assert.equal(s.s.floor.length, BONUS.floor.max); assert.deepEqual(new Store(m).s.floor, s.s.floor); assert.equal(s.pickUp(0), 3); assert.equal(s.pickUp(), 12); assert.equal(s.pickUp(), 0); assert.equal(s.s.tickets, t + 15);
+  // No machine may cost less than its extras sell for, or a player could print tickets.
+  for (const q of STATIONS) { let v = 0; for (const [r, o] of Object.entries(q.odds)) v += o / 100 * RARITY[r].sell; assert.ok(v < q.cost, q.id); }
+  const old = mem(); old.setItem('the-claw.save', JSON.stringify({ v: 1, tickets: 9, items: Object.fromEntries(COLLECTIONS[0].items.map(i => [i, 1])), floor: ['nowhere', 'kaiju'] })); const b = new Store(old); assert.equal(b.daily(), BONUS.daily); assert.equal(b.payMarks().length, 4); assert.deepEqual(b.s.floor, ['kaiju']);
+});

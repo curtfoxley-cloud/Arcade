@@ -1,5 +1,6 @@
 // Local save data plus the few rules that touch it: tickets, tokens, and what you own.
-import { ITEMS, STATIONS } from '../data/catalog.js';
+import { BONUS, today } from '../data/bonuses.js';
+import { ITEMS, STATIONS, ARCADE, COLLECTIONS } from '../data/catalog.js';
 import { RARITY } from '../data/rarity.js';
 import { PULLTAB, ticketId } from '../data/pulltabs.js';
 import { cleanChallenges } from '../challenge/goals.js';
@@ -8,7 +9,10 @@ import { cleanRoom } from '../room/shelves.js';
 import { award, readTicket, validTicket } from '../pulltab/print.js';
 const KEY = 'the-claw.save';
 const fresh = () => ({
-  v: 1, cooled: true, tickets: 15, tokens: 0, items: {},
+  v: 1, cooled: true, day: today(),
+  // Collection marks already paid, paid plays since the last dropped tickets, and the tickets on the carpet.
+  marks: {}, sincedrop: 0, floor: [],
+  tickets: 15, tokens: 0, items: {},
   claw: { layouts: {}, inPlay: 0, stocked: 0 },
   // Per station: a paid turn not used yet, and a capsule not opened yet.
   gasha: Object.fromEntries(STATIONS.map(s => [s.id, { credit: false, capsule: null }])),
@@ -42,6 +46,8 @@ export class Store {
     for (const k of ['claw', 'gasha', 'builds', 'pull', 'pinball', 'settings', 'stats']) s[k] = { ...f[k], ...d[k] };
     // Full graphics used to be the default, and phones ran hot. Everyone starts again on auto.
     if (!d.cooled && s.settings.quality === 'high') s.settings.quality = 'auto'; s.cooled = true;
+    // A save from before the daily tickets gets them now.
+    s.day = typeof d.day === 'string' ? d.day : ''; s.floor = (Array.isArray(s.floor) ? s.floor : []).filter(id => ARCADE.includes(id)).slice(0, BONUS.floor.max); s.marks = Object.fromEntries(Object.entries(s.marks ?? {}).filter(([id, n]) => COLLECTIONS.some(c => c.id === id) && n > 0)); s.sincedrop = s.sincedrop > 0 ? Math.floor(s.sincedrop) : 0;
     // The first version had one machine and one layout.
     if (s.claw.layout) s.claw.layouts = { northstar: s.claw.layout, ...s.claw.layouts }; delete s.claw.layout;
     // Before there were several stations, the dumpling one was stored flat.
@@ -64,6 +70,22 @@ export class Store {
   topUp(need) { if (this.s.tickets >= need) return 0; const gift = need + 4 - this.s.tickets; this.s.tickets += gift; this.save(); return gift; }
   collect(id) { const isNew = !this.count(id); this.s.items[id] = this.count(id) + 1; this.save(); return isNew; }
   tradeDuplicate(id) { if (this.count(id) < 2) return 0; const n = RARITY[ITEMS.get(id).rarity].trade; this.s.items[id]--; this.s.tokens += n; this.s.room = cleanRoom(this.s.room, this.s.items); this.s.army = cleanArmy(this.s.army, this.s.items); this.save(); return n; }
+  // Printed pull-tab tickets stay in the album. Everything else has a buyer.
+  sellPrice(id) { return this.count(id) > 1 && ITEMS.get(id).source !== PULLTAB.id ? RARITY[ITEMS.get(id).rarity].sell : 0; }
+  sellDuplicate(id) { const n = this.sellPrice(id); if (!n) return 0; this.s.items[id]--; this.s.tickets += n; this.s.room = cleanRoom(this.s.room, this.s.items); this.s.army = cleanArmy(this.s.army, this.s.items); this.save(); return n; }
+  // A capsule item. A new one pays.
+  discover(id) { const isNew = !this.count(id), n = isNew ? RARITY[ITEMS.get(id).rarity].find : 0; this.s.tickets += n; this.collect(id); return { isNew, tickets: n }; }
+  // The first visit of a day. The clock can jump, so any other day counts.
+  daily(day = today()) { if (this.s.day === day) return 0; this.s.day = day; this.s.tickets += BONUS.daily; this.save(); return BONUS.daily; }
+  // Pays every collection mark that is reached and not paid yet.
+  payMarks() {
+    const out = []; for (const c of COLLECTIONS) { if (c.items.length < BONUS.markSize) continue; const have = c.items.filter(i => this.count(i)).length; for (let k = this.s.marks[c.id] ?? 0; k < BONUS.marks.length && have >= Math.ceil(c.items.length * BONUS.marks[k].part); k++) { out.push({ name: c.name, ...BONUS.marks[k] }); this.s.marks[c.id] = k + 1; this.s.tickets += BONUS.marks[k].tickets; } }
+    if (out.length) this.save(); return out;
+  }
+  // Counts a paid play, and drops tickets on the carpet every few plays.
+  played(machine) { const f = BONUS.floor; if (++this.s.sincedrop >= f.every) { this.s.sincedrop = 0; if (this.s.floor.length < f.max) this.s.floor.push(machine); } this.save(); }
+  // Picks up one strip, or all of them.
+  pickUp(i) { const n = (i == null ? this.s.floor.splice(0) : this.s.floor.splice(i, 1)).length * BONUS.floor.tickets; this.s.tickets += n; this.save(); return n; }
   redeemPrice(id) { const i = ITEMS.get(id); return i.source === 'claw' || i.source === 'challenge' || i.built ? null : RARITY[i.rarity].redeem; }
   redeem(id) { const p = this.redeemPrice(id); if (p == null || this.count(id) || this.s.tokens < p) return false; this.s.tokens -= p; this.collect(id); return true; }
   // Every tab is open: the ticket goes in the album, and a win pays.
