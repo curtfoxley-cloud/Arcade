@@ -6,13 +6,13 @@
 // `reward` is paid once, in tickets. Winning a round again pays AGAIN.
 export const AGAIN = 3;
 const FISH = ['walleye', 'perch', 'crappie', 'bluegill', 'tullibee', 'pike', 'laketrout', 'eelpout', 'muskie', 'sturgeon', 'goldwalleye'];
-const SMALL = ['pinecone', 'cone', 'vhs', 'potato'];
+const SMALL = ['key', 'battery', 'sandwich', 'croc', 'yogurt', 'sock'];
 
 export const ROUNDS = [
   { id: 'goosechase', name: 'Goose Chase', machine: 'northstar', icon: 'goose', task: 'Win the Business Goose', limit: { plays: 6 }, goal: { from: ['goose'], count: 1 }, reward: 10, seed: 3,
     stock: ['goose', 'potato', 'loon', 'vhs', 'cone', 'frog', 'thermos', 'pinecone', 'rock'], text: 'He has a two o\'clock. Make him late.' },
-  { id: 'pockets', name: 'Pocket Change', machine: 'northstar', icon: 'pinecone', task: 'Win 3 small prizes', limit: { plays: 8 }, goal: { from: SMALL, count: 3 }, reward: 12, seed: 5,
-    stock: [...SMALL, ...SMALL, ...SMALL, 'cone', 'pinecone'], text: 'Small prizes. Small pockets. Large ambitions.' },
+  { id: 'pockets', name: 'Pocket Change', machine: 'northstar', icon: 'croc', task: 'Win 3 pocket-size prizes', limit: { plays: 8 }, goal: { from: SMALL, count: 3 }, reward: 12, seed: 5,
+    stock: [...SMALL, 'cone', 'pinecone', ...SMALL, 'vhs', 'potato'], text: 'Small prizes. Small pockets. Large ambitions.' },
   { id: 'heavy', name: 'Heavy Lifting', machine: 'northstar', icon: 'brick', task: 'Win a brick and a rock', limit: { plays: 9 }, goal: { from: ['brick', 'rock'], count: 2, each: true }, reward: 15, seed: 7,
     stock: ['brick', 'rock', 'brick', 'rock', 'cone', 'pinecone', 'vhs', 'potato', 'brick', 'rock'], text: 'Lift with the legs. The claw has three.' },
   { id: 'closing', name: 'Closing Time', machine: 'northstar', icon: 'disco', task: 'Win 3 prizes', limit: { seconds: 100 }, goal: { count: 3 }, reward: 15, seed: 11,

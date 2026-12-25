@@ -1,6 +1,7 @@
 // Physics world for one claw machine. No rendering and no DOM here, so tests run it in Node.
 import RAPIER from '@dimforge/rapier3d-compat';
 import { buildModel } from '../render/models.js';
+import { Nudge } from './nudge.js';
 import { ITEMS } from '../data/catalog.js';
 
 export const STEP = 1 / 120;
@@ -18,7 +19,7 @@ export const ready = () => RAPIER.init();
 
 export class ClawWorld {
   constructor(def) {
-    this.def = def; this.prizes = []; this.fingers = []; this.solids = []; this.nextUid = 1;
+    this.def = def; this.prizes = []; this.fingers = []; this.solids = []; this.nextUid = 1; this.nudge = new Nudge();
     this.world = new RAPIER.World({ x: 0, y: GRAVITY, z: 0 });
     this.world.timestep = STEP; this.world.numSolverIterations = 8;
     this.#cabinet(); this.#claw();
@@ -119,6 +120,8 @@ export class ClawWorld {
 
   // Advance one fixed step. Returns prizes that just fell down the chute.
   step() {
+    // Only the prizes feel a push. The crane is bolted to the cabinet and moves with it.
+    const n = this.nudge, was = n.active; n.step(STEP); if (was || n.active) { this.world.gravity = n.gravity(-GRAVITY); for (const p of this.prizes) p.body.wakeUp(); }
     this.#driveHub(); this.world.step();
     let won = null;
     for (const p of this.prizes) {

@@ -4,9 +4,11 @@ import { buildModel } from './models.js';
 import { dented, meshFor, MAT, plain } from './materials.js';
 import { capsuleMesh } from './capsule.js';
 import { ticketModel } from './ticket.js';
+import { lowest } from './support.js';
 import { Squish } from '../gasha/squish.js';
 import { RARITY } from '../data/rarity.js';
 
+const M = new THREE.Matrix4();
 export class Stage {
   constructor(env, view) {
     this.view = view;
@@ -61,7 +63,9 @@ export class Stage {
     if (this.capsule) { const w = this.twist; this.capsule.top.rotation.y = w * Math.PI * 1.5; this.capsule.top.position.y = w * 0.035; this.capsule.rotation.z = Math.sin(t * 40) * 0.025 * w; this.capsule.position.y = base + 0.81; this.shadow.scale.setScalar(1.1); }
     if (this.item && !this.capsule) {
       const s = this.squish; s.update(dt); if (!this.mode) this.age += dt; this.grow += (1 - this.grow) * Math.min(1, dt * 9); const g = this.grow; this.vyaw *= Math.exp(-dt * 3); this.yaw += this.vyaw * dt + turn * dt * 2.6; const xz = s.scaleXZ * g;
-      this.pivot.scale.set(xz, s.scaleY * g, xz); this.pivot.rotation.set(this.pitch, this.yaw + (this.softItem ? 0 : Math.sin(this.age * 0.7) * 0.5), -s.x * 0.7); this.pivot.position.x = s.x * 0.25; this.u.uDepth.value = Math.max(-0.1, s.poke) * 0.28 * (this.item.squish?.soft ?? 0) / this.fit * 1.4; this.shadow.scale.setScalar(xz * 1.05);
+      this.pivot.scale.set(xz, s.scaleY * g, xz); this.pivot.rotation.set(this.pitch, this.yaw + (this.softItem ? 0 : Math.sin(this.age * 0.7) * 0.5), -s.x * 0.7); this.pivot.position.x = s.x * 0.25;
+      // Tipped over, an item reaches below its own base. Lift it so its lowest point rests on the platter.
+      this.pivot.position.y = 0; this.pivot.updateMatrix(); this.mesh.updateMatrix(); this.pivot.position.y = base + 0.004 - Math.min(0, lowest(this.model, M.multiplyMatrices(this.pivot.matrix, this.mesh.matrix))); this.u.uDepth.value = Math.max(-0.1, s.poke) * 0.28 * (this.item.squish?.soft ?? 0) / this.fit * 1.4; this.shadow.scale.setScalar(xz * 1.05);
     }
     for (const b of this.bits) { b.v.y -= 11 * dt; b.m.position.addScaledVector(b.v, dt); b.m.rotation.z -= b.w * dt; b.m.rotation.x += b.w * 0.5 * dt; }
   }

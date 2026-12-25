@@ -39,6 +39,20 @@ export const PRIZES = [
   { id: 'goldloon', name: 'Golden Loon', set: 'Premium', rarity: 'legendary', model: 'loon', opts: { gold: true }, mass: 1.5, friction: 0.7,
     text: 'The lake goes quiet when it passes.' },
 
+  // Pocket-size prizes. They fall between the big ones, and a push shakes them loose.
+  { id: 'key', name: 'Mystery Key', set: 'Nonsense', rarity: 'uncommon', model: 'key', mass: 0.4, friction: 0.8, small: true,
+    text: 'Opens something. Not anything here.' },
+  { id: 'battery', name: 'Last Battery', set: 'Nonsense', rarity: 'common', model: 'battery', mass: 0.5, friction: 0.75, small: true,
+    text: 'Four percent and a dream.' },
+  { id: 'sandwich', name: 'Tiny Sandwich', set: 'Nonsense', rarity: 'common', model: 'sandwich', mass: 0.4, friction: 0.9, small: true,
+    text: 'Cut diagonally. We are not animals.' },
+  { id: 'croc', name: 'Single Croc', set: 'Nonsense', rarity: 'uncommon', model: 'croc', mass: 0.4, friction: 0.95, small: true,
+    text: 'The other one got away.' },
+  { id: 'yogurt', name: 'Yogurt', set: 'Nonsense', rarity: 'common', model: 'yogurt', mass: 0.45, friction: 0.75, small: true,
+    text: 'Best by. That is all it says.' },
+  { id: 'sock', name: 'Wet Sock', set: 'Nonsense', rarity: 'rare', model: 'sock', mass: 0.45, friction: 1.0, small: true,
+    text: 'Nobody will say why.' },
+
   // The ice fishing machine.
   { id: 'walleye', name: 'Walleye', set: 'Ice', rarity: 'common', model: 'fish', opts: { back: '#5d5a24', side: '#c79f3a', fin: '#b98a35', mark: 'saddles' }, mass: 0.9, friction: 0.7,
     text: 'State fish. Can see you in the dark.' },
@@ -72,4 +86,14 @@ export const PRIZES = [
     text: 'Do not call it a casserole.' },
   { id: 'shack', name: 'Tiny Ice Shack', set: 'Ice', rarity: 'veryRare', model: 'shack', mass: 1.1, friction: 0.75,
     text: 'Heated. Carpeted. Nicer than the house.' },
+  { id: 'bobber', name: 'Lucky Bobber', set: 'Ice', rarity: 'common', model: 'bobber', mass: 0.35, friction: 0.75, small: true,
+    text: 'Has gone under twice. Both times wind.' },
+  { id: 'minnow', name: 'Shiner Minnow', set: 'Ice', rarity: 'common', model: 'fish', opts: { L: 0.56, H: 0.2, W: 0.16, back: '#5f7f8a', side: '#dfe8ea', belly: '#ffffff', fin: '#a9bcc4', spiny: false }, mass: 0.35, friction: 0.75, small: true,
+    text: 'Escaped the bucket. Regrets it.' },
+  { id: 'glove', name: 'Lost Glove', set: 'Ice', rarity: 'common', model: 'glove', mass: 0.35, friction: 1.0, small: true,
+    text: 'It was in the bucket the whole time. No, the other bucket.' },
+  { id: 'puck', name: 'Hockey Puck', set: 'Ice', rarity: 'uncommon', model: 'puck', mass: 0.55, friction: 0.7, small: true,
+    text: 'Found under the ice. Still in play.' },
+  { id: 'mug', name: 'Tiny Cocoa', set: 'Ice', rarity: 'uncommon', model: 'mug', mass: 0.45, friction: 0.75, small: true,
+    text: 'Three marshmallows. There was a meeting about it.' },
 ];

@@ -4,6 +4,7 @@ import { plain, canvasTex, fitText, meshFor } from './materials.js';
 import { fuse, live } from './fuse.js';
 import { buildModel } from './models.js';
 import { ticketModel } from './ticket.js';
+import { reach } from './support.js';
 import { ITEMS } from '../data/catalog.js';
 import { DISPLAYS, SHELVES, COLS } from '../data/displays.js';
 import { SLOTS } from '../room/shelves.js';
@@ -45,7 +46,7 @@ export class Museum {
     this.view.shT = 0;
   }
   #stand(q) {
-    const item = ITEMS.get(q.id), m = item.art ? ticketModel(this.view, item) : buildModel(item), o = new THREE.Group(), t = o.turn = new THREE.Group(), g = m.group ?? meshFor(m), up = q.fav ? 0.09 : 0, k = Math.min(1.5 / Math.max(m.size.x, m.size.z), 1.62 / m.size.y, 1.3), base = new THREE.Group();
+    const item = ITEMS.get(q.id), m = item.art ? ticketModel(this.view, item) : buildModel(item), o = new THREE.Group(), t = o.turn = new THREE.Group(), g = m.group ?? meshFor(m), up = q.fav ? 0.09 : 0, k = Math.min(0.86 / reach(m), 1.62 / m.size.y, 1.3), base = new THREE.Group();
     g.scale.setScalar(k); g.position.set(-m.center.x * k, -m.minY * k + up, -m.center.z * k); base.add(g); base.rotation.set(item.art ? -0.08 : 0, item.source === 'claw' ? -0.35 : 0, 0); t.add(base); o.add(t);
     if (q.fav) { const d = new THREE.Mesh(this.discGeo, this.gold), s = new THREE.Mesh(this.starGeo, this.gold); d.position.y = 0.045; d.receiveShadow = true; s.position.set(0, -0.06, 0.74); o.add(d, s); } return o;
   }

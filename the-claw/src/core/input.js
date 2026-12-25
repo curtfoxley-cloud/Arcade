@@ -1,8 +1,8 @@
 // One input layer for gamepad, keyboard, and touch. The game reads `axes`, `look`, and `held`,
 // and gets button presses through `onAction`.
-const PAD = { 0: 'confirm', 1: 'back', 2: 'x', 3: 'y', 4: 'lb', 5: 'rb', 9: 'menu', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+const PAD = { 0: 'confirm', 1: 'back', 2: 'x', 3: 'y', 4: 'lb', 5: 'rb', 6: 'lt', 7: 'rt', 9: 'menu', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
 const KEYS = {
-  Enter: 'confirm', Space: 'confirm', Escape: 'back', Backspace: 'back', KeyC: 'x', KeyV: 'y', KeyQ: 'lb', KeyE: 'rb',
+  Enter: 'confirm', Space: 'confirm', Escape: 'back', Backspace: 'back', KeyC: 'x', KeyV: 'y', KeyQ: 'lb', KeyE: 'rb', KeyR: 'lt', KeyF: 'rt',
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
 };
 const DIRS = ['up', 'down', 'left', 'right'];

@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { V, part, ball, box, cyl, ring, pill, shaped, wobble, face, slab, ground, pine } from './parts.js';
 import { HARBOR } from './harbor.js';
 import { BARWARE } from './barware.js';
+import { POCKET } from './pocket.js';
 
 export const MODELS = {
   loon({ gold } = {}) {
@@ -364,6 +365,7 @@ export const MODELS = {
   },
   ...HARBOR,
   ...BARWARE,
+  ...POCKET,
 };
 
 // Merge parts into one vertex-colored geometry per material kind. Few draw calls, happy phones.

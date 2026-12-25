@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { ready, ClawWorld } from '../src/claw/world.js'; import { ClawController } from '../src/claw/controller.js';
 import { MACHINES, STATIONS, ITEMS } from '../src/data/catalog.js'; import { RARITY } from '../src/data/rarity.js'; import { MODELS } from '../src/render/models.js';
 import { PULLTAB, averageReturn } from '../src/data/pulltabs.js'; import { printTicket, readTicket, award } from '../src/pulltab/print.js';
-import { draw, drawPart } from '../src/gasha/draw.js'; import { Dispenser } from '../src/gasha/dispenser.js'; import { Store } from '../src/core/store.js'; import { Challenges } from '../src/challenge/goals.js'; import { Round, roundLayout } from '../src/challenge/round.js'; import { ROUNDS, GOALS, TROPHIES } from '../src/data/challenges.js'; import { Shelves, SLOTS } from '../src/room/shelves.js'; import { DISPLAYS } from '../src/data/displays.js'; import { COLLECTIONS } from '../src/data/catalog.js'; import { fill, attempt, rng } from './bot.mjs';
+import { draw, drawPart } from '../src/gasha/draw.js'; import { Dispenser } from '../src/gasha/dispenser.js'; import { Store } from '../src/core/store.js'; import { Challenges } from '../src/challenge/goals.js'; import { Round, roundLayout } from '../src/challenge/round.js'; import { ROUNDS, GOALS, TROPHIES } from '../src/data/challenges.js'; import { lowest, outline, reach } from '../src/render/support.js'; import { buildModel } from '../src/render/models.js'; import * as THREE from 'three'; import { Shelves, SLOTS } from '../src/room/shelves.js'; import { DISPLAYS } from '../src/data/displays.js'; import { COLLECTIONS } from '../src/data/catalog.js'; import { fill, attempt, rng } from './bot.mjs';
 await ready();
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), m }; };
 const D = MACHINES[0];
@@ -117,4 +117,18 @@ test('goals watch the save, stay done, pay once, and give a trophy at the end', 
 });
 test('a finished round keeps the best score, and doing it again pays a little', () => {
   const s = new Store(mem()), c = new Challenges(s), d = ROUNDS[0], play = n => { const r = new Round(d); for (let i = 0; i < n; i++) r.play(); r.win('goose'); return c.finishRound(r); }; assert.deepEqual(play(4), { best: false, again: 0 }); assert.equal(s.s.tickets, 15); assert.equal(c.collect(d.id).tickets, d.reward); assert.deepEqual(play(5), { best: false, again: 3 }); assert.equal(c.get(d.id).best, 4); assert.equal(play(2).best, true); assert.equal(c.get(d.id).best, 2); assert.ok(c.get(d.id).paid); const lost = new Round(d); assert.equal(c.finishRound(lost), null);
+});
+
+test('no item goes through the platter, however it is turned', () => {
+  const M = new THREE.Matrix4(), E = new THREE.Euler(), v = new THREE.Vector3(); let sank = 0;
+  for (const i of ITEMS.values()) { if (i.art) continue; const m = buildModel(i); assert.ok(reach(m) > 0); for (const pitch of [-0.6, 0.45, 0.9]) for (const yaw of [0.3, 1.9]) { M.makeRotationFromEuler(E.set(pitch, yaw, 0)); const lift = lowest(m, M); let real = Infinity; for (const { geo } of m.meshes) { const p = geo.attributes.position; for (let k = 0; k < p.count; k++) real = Math.min(real, v.fromBufferAttribute(p, k).applyMatrix4(M).y); } assert.ok(lift - real < 0.012 * m.size.length(), `${i.id} sinks ${lift - real}`); if (real < m.minY - 0.05) sank++; } }
+  assert.ok(sank > 100); // Without the lift, plenty of them would.
+});
+test('a push slides prizes the way you push, never into the chute, and always the same', () => {
+  const run = (dir, hold = 0) => { const cw = new ClawWorld(D); fill(cw, rng(4)); const a = cw.prizes.map(p => p.body.translation()); assert.ok(cw.nudge.push(dir)); let won = 0; for (let i = 0; i < 360; i++) { cw.nudge.hold(i < hold ? dir : null); won += cw.step()?.length ?? 0; } assert.equal(won, 0); assert.equal(cw.nudge.active, false); assert.ok(Math.abs(cw.world.gravity.x) < 1e-9); return cw.prizes.map((p, i) => { const b = p.body.translation(); return (b.x - a[i].x) * dir.x + (b.z - a[i].z) * dir.z; }); };
+  for (const dir of [{ x: 1, z: 0 }, { x: -1, z: 0 }, { x: 0, z: 1 }, { x: 0, z: -1 }]) { const m = run(dir); assert.ok(m.reduce((a, b) => a + b, 0) / m.length > 0.05, JSON.stringify(dir)); } assert.deepEqual(run({ x: 1, z: 0 }), run({ x: 1, z: 0 }));
+});
+test('the tilt meter allows two quick pushes, then rests, and never gets stuck', () => {
+  const n = new ClawWorld(D).nudge, ev = [], d = { x: 1, z: 0 }, go = s => { for (let i = 0; i < s * 120; i++) n.step(1 / 120); }; n.onEvent = e => ev.push(e); assert.ok(n.push(d)); assert.equal(n.push(d), false); go(1.2); assert.ok(n.push(d)); go(1.2); assert.equal(n.locked, false); n.push(d); go(1.2); assert.equal(n.locked, ev.includes('tilt')); while (!n.locked) { n.push(d); go(1); } assert.equal(n.push(d), false); go(9); assert.equal(n.locked, false); assert.ok(n.push(d));
+  n.reset(); n.heat = 0; n.push(d); for (let i = 0; i < 1200; i++) { n.hold(d); n.step(1 / 120); } assert.ok(ev.filter(e => e === 'tilt').length === 2 && n.a === 0, 'a long lean ends by itself');
 });

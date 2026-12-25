@@ -36,5 +36,9 @@ export class Audio {
   bell() { for (const [f, g] of [[440, 0.16], [886, 0.07], [1322, 0.04]]) this.tone(f, { len: 2.4, gain: g, type: 'sine' }); }
   rip() { this.hiss({ len: 0.05, f: 3400, to: 2400, q: 1.5, gain: 0.3 }); }
   tear() { this.hiss({ len: 0.2, f: 2600, to: 5200, q: 1.2, gain: 0.4 }); }
+  // The machine rocks, then lands.
+  shove() { this.hiss({ len: 0.18, f: 240, to: 160, q: 1.2, gain: 0.3 }); this.tone(74, { len: 0.2, to: 58, gain: 0.16, type: 'sawtooth' }); }
+  thump() { this.tone(82, { len: 0.2, to: 38, gain: 0.5 }); this.hiss({ len: 0.09, f: 420, gain: 0.35 }); for (let i = 0; i < 4; i++) this.tone(1500 + i * 310, { t: 0.02 + i * 0.035, len: 0.03, gain: 0.03 }); }
+  alarm() { for (let i = 0; i < 4; i++) { this.tone(740, { t: i * 0.24, len: 0.11, gain: 0.1, type: 'square' }); this.tone(560, { t: i * 0.24 + 0.12, len: 0.11, gain: 0.1, type: 'square' }); } }
   miss() { this.tone(330, { len: 0.18, gain: 0.12 }); this.tone(247, { t: 0.16, len: 0.32, gain: 0.12 }); }
 }

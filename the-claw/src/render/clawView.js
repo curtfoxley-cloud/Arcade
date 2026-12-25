@@ -98,7 +98,10 @@ export class ClawView {
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.4, 32), new THREE.MeshBasicMaterial({ color: '#ff4f3a', transparent: true, opacity: 0.9, depthTest: false, side: THREE.DoubleSide })); this.ring.rotation.x = -Math.PI / 2; this.ring.renderOrder = 8; I.add(this.ring);
     this.beamLine = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1, 6), new THREE.MeshBasicMaterial({ color: '#ff4f3a', transparent: true, opacity: 0.45, depthWrite: false })); I.add(this.beamLine);
   }
+  // Leans the whole cabinet, tipping on its bottom edge.
+  rock() { const { a, dir } = this.cw.nudge, { width: w, depth: d } = this.cw.def, r = this.root; if (!a && !this.rocked) return; this.rocked = a > 0; this.x0 ??= r.position.x; const s = Math.sin(a), k = 1 - Math.cos(a), hx = dir.x * (w + 0.5) / 2, hz = dir.z * (d + 0.5) / 2; r.rotation.set(dir.z * a, 0, -dir.x * a); r.position.set(this.x0 + hx * k, (Math.abs(hx) + Math.abs(hz)) * s, hz * k); }
   sync(time, { aiming, axes }) {
+    this.rock();
     const cw = this.cw, p = cw.hub.translation(), top = cw.def.height - 0.42; this.hub.position.copy(p); this.beam.position.z = cw.target.z; this.trolley.position.x = cw.target.x; this.trolley.position.z = cw.target.z;
     const L = top - p.y - 0.3; this.cable.scale.y = L; this.cable.position.set(p.x, p.y + 0.3 + L / 2, p.z);
     cw.fingers.forEach((f, i) => { this.fingers[i].position.copy(f.body.translation()); this.fingers[i].quaternion.copy(f.body.rotation()); });
