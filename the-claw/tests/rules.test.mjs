@@ -239,3 +239,7 @@ test('tickets from new finds, sales, collection marks, the daily visit, and the 
   for (const q of STATIONS) { let v = 0; for (const [r, o] of Object.entries(q.odds)) v += o / 100 * RARITY[r].sell; assert.ok(v < q.cost, q.id); }
   const old = mem(); old.setItem('the-claw.save', JSON.stringify({ v: 1, tickets: 9, items: Object.fromEntries(COLLECTIONS[0].items.map(i => [i, 1])), floor: ['nowhere', 'kaiju'] })); const b = new Store(old); assert.equal(b.daily(), BONUS.daily); assert.equal(b.payMarks().length, 4); assert.deepEqual(b.s.floor, ['kaiju']);
 });
+test('everyone at the Tournament Arc has something of their own to yell', () => {
+  const st = STATIONS.find(s => s.id === 'arc'); assert.equal(st.items.length, 30); assert.equal(new Set(st.items.map(i => i.gag)).size, 30);
+  for (const i of st.items) { assert.ok(i.loud && i.gag.length <= 24, i.id); assert.ok(i.text.length <= 70, i.id); }
+});

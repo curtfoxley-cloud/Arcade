@@ -4,27 +4,27 @@ import * as THREE from 'three';
 import { V, part, ball, box, cyl, ring, pill } from './parts.js';
 
 const TAU = Math.PI * 2, UP = [Math.PI / 2, 0, 0], ALONG = [0, 0, Math.PI / 2], INK = '#2a1c26', SKIN = '#ffd9bd', GOLD = '#ffcf3f', WHITE = '#fffdf6', BLUSH = '#ff9fa8', RED = '#ef4b55', SKY = '#8fd8ff';
-const both = f => [-1, 1].flatMap(f), times = (n, f) => Array.from({ length: n }, (_, i) => f(i)).flat();
-const cone = (r, h, c, o, seg = 16) => part(new THREE.ConeGeometry(r, h, seg), c, o);
-const rod = (a, b, t, c, o = {}, t2 = t) => { const A = V(a), B = V(b), g = new THREE.CylinderGeometry(t2, t, A.distanceTo(B), 10); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V([0, 1, 0]), B.clone().sub(A).normalize())); return part(g, c, { p: A.add(B).multiplyScalar(0.5).toArray(), ...o }); };
-const flat = (pts, d, c, o) => { const s = new THREE.Shape(); pts.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); s.closePath(); return part(new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 1 }).translate(0, 0, -d / 2), c, o); };
-const star = (r, c, p, n = 4, k = 0.34) => flat(times(n * 2, i => [[Math.sin(i * Math.PI / n) * (i % 2 ? r * k : r), Math.cos(i * Math.PI / n) * (i % 2 ? r * k : r)]]), 0.03, c, { p });
-const curve = (pts, t, c, n = 24) => part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => V(p))), n, t, 6), c, { m: 'plain' });
-const place = (parts, x, y, z, k = 1, turn = 0, tip = 0, roll = 0) => { for (const q of parts) { q.geo.scale(k, k, k); if (tip) q.geo.rotateX(tip); if (roll) q.geo.rotateZ(roll); q.geo.rotateY(turn); q.geo.translate(x, y, z); } return parts; };
+export const both = f => [-1, 1].flatMap(f), times = (n, f) => Array.from({ length: n }, (_, i) => f(i)).flat();
+export const cone = (r, h, c, o, seg = 16) => part(new THREE.ConeGeometry(r, h, seg), c, o);
+export const rod = (a, b, t, c, o = {}, t2 = t) => { const A = V(a), B = V(b), g = new THREE.CylinderGeometry(t2, t, A.distanceTo(B), 10); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V([0, 1, 0]), B.clone().sub(A).normalize())); return part(g, c, { p: A.add(B).multiplyScalar(0.5).toArray(), ...o }); };
+export const flat = (pts, d, c, o) => { const s = new THREE.Shape(); pts.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); s.closePath(); return part(new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 1 }).translate(0, 0, -d / 2), c, o); };
+export const star = (r, c, p, n = 4, k = 0.34) => flat(times(n * 2, i => [[Math.sin(i * Math.PI / n) * (i % 2 ? r * k : r), Math.cos(i * Math.PI / n) * (i % 2 ? r * k : r)]]), 0.03, c, { p });
+export const curve = (pts, t, c, n = 24) => part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => V(p))), n, t, 6), c, { m: 'plain' });
+export const place = (parts, x, y, z, k = 1, turn = 0, tip = 0, roll = 0) => { for (const q of parts) { q.geo.scale(k, k, k); if (tip) q.geo.rotateX(tip); if (roll) q.geo.rotateZ(roll); q.geo.rotateY(turn); q.geo.translate(x, y, z); } return parts; };
 // Marks drawn on the figure. They get no outline of their own.
-const mark = (r, c, p, s = [1, 1, 0.35]) => { const q = ball(r, c, { s, p }); q.m = 'plain'; return q; };
+export const mark = (r, c, p, s = [1, 1, 0.35]) => { const q = ball(r, c, { s, p }); q.m = 'plain'; return q; };
 
 // The ink line: every solid gets a slightly larger black shell, seen only from behind.
-const inked = (parts, t = 0.013) => {
+export const inked = (parts, t = 0.013) => {
   const out = []; for (const q of parts) { if (q.m === 'matte') q.m = 'toon'; out.push(q); if (q.m !== 'toon') continue; const g = q.geo.clone(), p = g.attributes.position, n = g.attributes.normal; g.computeBoundingBox(); const c = g.boundingBox.getCenter(V()), boxy = q.geo.type === 'BoxGeometry', v = V(), d = V();
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); if (boxy) { d.copy(v).sub(c); const m = Math.max(1e-6, d.length()); d.multiplyScalar(1.6 / m); } else d.fromBufferAttribute(n, i); v.addScaledVector(d, t); p.setXYZ(i, v.x, v.y, v.z); } g.deleteAttribute('color'); out.push({ geo: g, color: INK, hit: false, m: 'ink' }); }
   return out;
 };
-const stage = (c = '#ffc9d6', w = 1) => [cyl(0.46, 0.48, 0.07, c, { s: [w, 1, 1], p: [0, 0.035, 0] }, 36), cyl(0.41, 0.41, 0.012, WHITE, { s: [w, 1, 1], p: [0, 0.074, 0] }, 36)];
+export const stage = (c = '#ffc9d6', w = 1) => [cyl(0.46, 0.48, 0.07, c, { s: [w, 1, 1], p: [0, 0.035, 0] }, 36), cyl(0.41, 0.41, 0.012, WHITE, { s: [w, 1, 1], p: [0, 0.074, 0] }, 36)];
 
 // Faces are drawn on a head of radius R centered on the origin. `at` finds the surface.
-const R = 0.4, at = (x, y, up = 0) => [x, y, Math.sqrt(Math.max(0.01, R * R - x * x - (y / 0.92) ** 2)) + up];
-const EYES = {
+export const R = 0.4, at = (x, y, up = 0) => [x, y, Math.sqrt(Math.max(0.01, R * R - x * x - (y / 0.92) ** 2)) + up];
+export const EYES = {
   dot: s => [mark(0.05, INK, at(s * 0.14, -0.02), [0.75, 1.25, 0.35]), mark(0.018, WHITE, at(s * 0.14 + 0.012, 0.018, 0.016))],
   big: s => [mark(0.085, INK, at(s * 0.15, -0.02), [0.8, 1.2, 0.3]), mark(0.055, '#6a4a86', at(s * 0.15, -0.055, 0.014), [0.8, 0.8, 0.3]), mark(0.03, WHITE, at(s * 0.15 - 0.018, 0.028, 0.024)), mark(0.014, WHITE, at(s * 0.15 + 0.024, -0.06, 0.03))],
   wide: s => [mark(0.108, INK, at(s * 0.13, 0.03), [1, 1.15, 0.3]), mark(0.095, WHITE, at(s * 0.13, 0.03, 0.008), [1, 1.15, 0.3]), mark(0.02, INK, at(s * 0.105, 0.02, 0.036))],
@@ -35,7 +35,7 @@ const EYES = {
   spiral: s => [mark(0.105, WHITE, at(s * 0.14, 0, -0.004), [1, 1, 0.3]), (q => { q.geo.translate(...at(s * 0.14, 0, 0.032)); return q; })(curve(Array.from({ length: 22 }, (_, i) => { const a = i * 0.72 * s, r = 0.008 + i * 0.0042; return [Math.cos(a) * r, Math.sin(a) * r, 0]; }), 0.009, INK, 60))],
   star: s => [(q => (q.m = 'plain', q))(star(0.1, GOLD, at(s * 0.145, -0.01, 0.006), 5, 0.45)), mark(0.022, WHITE, at(s * 0.13, 0.015, 0.03))],
 };
-const MOUTHS = {
+export const MOUTHS = {
   none: () => [], smile: () => [part(new THREE.TorusGeometry(0.045, 0.011, 6, 14, Math.PI), INK, { r: [0, 0, Math.PI], p: at(0, -0.12, 0.004), m: 'plain' })],
   frown: () => [part(new THREE.TorusGeometry(0.045, 0.011, 6, 14, Math.PI), INK, { p: at(0, -0.18, 0.006), m: 'plain' })],
   open: () => [mark(0.07, INK, at(0, -0.16, 0.0), [1.1, 0.9, 0.3]), mark(0.058, '#a8323f', at(0, -0.16, 0.007), [1.1, 0.9, 0.3]), mark(0.035, '#ff8d94', at(0, -0.185, 0.02), [1.2, 0.7, 0.3])],
@@ -46,7 +46,7 @@ const MOUTHS = {
   tongue: () => [...MOUTHS.smile(), mark(0.032, '#ff7f8c', at(0.03, -0.175, 0.008), [1, 1.2, 0.5])],
 };
 // Facial hair is a load-bearing part of nineteenth-century government.
-const STACHE = {
+export const STACHE = {
   // Two square slabs, cut like a hedge.
   hedge: c => both(s => [flat([[0, 0.05], [s * 0.15, 0.075], [s * 0.225, 0.04], [s * 0.215, -0.075], [s * 0.04, -0.06], [0, -0.02]], 0.06, c, { p: at(0, -0.115, 0.012) })]),
   walrus: c => both(s => [pill(0.055, 0.13, c, { r: [0, 0, s * 0.95], p: at(s * 0.075, -0.13, 0.0) })]),
@@ -82,7 +82,7 @@ const HATS = {
   ears: c => [ball(0.435, c, { s: [1.02, 0.98, 0.9], p: [0, 0.035, -0.075] }), ...both(s => [ball(0.13, c, { s: [1, 1, 0.6], p: [s * 0.28, 0.36, -0.03] }), ball(0.075, '#ffd9e4', { s: [1, 1, 0.4], p: [s * 0.28, 0.36, 0.05] })])],
 };
 // Manga marks: what a face cannot say alone.
-const FX = {
+export const FX = {
   sweat: () => [ball(0.06, SKY, { p: [0.37, 0.2, 0.2] }), cone(0.052, 0.1, SKY, { p: [0.37, 0.265, 0.2] })],
   vein: () => times(4, i => { const q = part(new THREE.TorusGeometry(0.05, 0.016, 6, 10, Math.PI / 2), RED, { p: [0.075, 0.075, 0], r: [0, 0, 0], m: 'plain' }); q.geo.rotateZ(Math.PI); q.geo.rotateZ(i * Math.PI / 2); q.geo.translate(...at(0.27, 0.16, 0.02)); return q; }),
   bubble: () => [part(new THREE.SphereGeometry(0.12, 18, 12), '#d8f4ff', { p: at(0.1, -0.13, 0.11), m: 'clear' })],

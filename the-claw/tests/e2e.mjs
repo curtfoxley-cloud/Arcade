@@ -1,6 +1,6 @@
 // Drives the built game in Chromium with a fake gamepad, real touch events, and the keyboard.
 // Run: node tests/e2e.mjs [path to chromium]. Writes screenshots to shots/.
-// ONLY=claw|late|ice|gasha|fleet|pull|collection|room|challenges|push|squishy|kaiju|flight|robots|cuties|tickets|army|pinball|phone runs one part. The parts are independent, so they can run side by side.
+// ONLY=claw|late|ice|gasha|fleet|pull|collection|room|challenges|push|squishy|kaiju|flight|robots|cuties|arc|tickets|army|pinball|phone runs one part. The parts are independent, so they can run side by side.
 import { chromium } from 'playwright-core'; import { mkdirSync } from 'node:fs'; import assert from 'node:assert/strict';
 mkdirSync('shots', { recursive: true });
 const exe = process.argv[2] ?? process.env.CHROMIUM ?? '/opt/pw-browsers/chromium', url = 'file://' + new URL('../dist/index.html', import.meta.url).pathname;
@@ -18,7 +18,7 @@ const get = (p, f) => p.evaluate(f), press = async (p, i) => { await p.evaluate(
 // Steer with the stick toward the easiest-looking prize. After a miss, try a different one, the way a person would.
 const steer = async (p, set) => { for (let i = 0; i < 80; i++) { const d = await get(p, () => { const { cw, ctl } = theClaw; const seen = globalThis.missed ??= new Set(), list = cw.prizes.map(q => [q, q.body.translation()]), T = list.map(q => q[1]); globalThis.goal ??= T.map(u => [u, Math.min(...T.filter(v => v !== u).map(v => Math.hypot(u.x - v.x, u.z - v.z) + Math.max(0, u.y - v.y))) + u.y * 0.8]).filter(([u]) => Math.abs(u.x) < 2.3 && Math.abs(u.z) < 1.4).sort((a, b) => seen.has(list.find(q => q[1] === a[0])[0]) - seen.has(list.find(q => q[1] === b[0])[0]) || b[1] - a[1])[0][0]; const pick = list.find(q => q[1] === goal); if (pick) seen.add(pick[0]); return [goal.x - cw.target.x, goal.z - cw.target.z]; }); if (Math.hypot(...d) < 0.06) break; await set(d.map(n => Math.max(-1, Math.min(1, n * 2.5)))); await adv(p, 0.05); } await set([0, 0]); await adv(p, 0.3); await p.evaluate(() => { goal = undefined; }); };
 
-const only = process.env.ONLY, parts = ['claw', 'late', 'ice', 'gasha', 'fleet', 'pull', 'collection', 'room', 'challenges', 'push', 'squishy', 'kaiju', 'flight', 'robots', 'cuties', 'tickets', 'army', 'pinball', 'phone']; assert.ok(!only || parts.includes(only), 'ONLY must be one of ' + parts); const runs = n => !only || only === n; let p, deck;
+const only = process.env.ONLY, parts = ['claw', 'late', 'ice', 'gasha', 'fleet', 'pull', 'collection', 'room', 'challenges', 'push', 'squishy', 'kaiju', 'flight', 'robots', 'cuties', 'arc', 'tickets', 'army', 'pinball', 'phone']; assert.ok(!only || parts.includes(only), 'ONLY must be one of ' + parts); const runs = n => !only || only === n; let p, deck;
 // Each Steam Deck part starts from a new save at 1280x800, gamepad only, with the first machine focused on the home screen.
 const openDeck = async () => { deck = await b.newContext({ viewport: { width: 1280, height: 800 } }); p = await open(deck); await p.evaluate(() => { padOn = true; }); await adv(p, 0.5); await press(p, 15); await press(p, 14); };
 // Walk the D-pad from the first machine to another one.
@@ -177,6 +177,17 @@ if (runs('cuties')) {
   for (const [w, h] of [[844, 390], [390, 844]]) {
     const ph = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true }); p = await open(ph); await p.evaluate(() => { theClaw.store.update(s => { s.items['g-congress'] = 1; s.items['g-hindenburg'] = 1; }); theClaw.go('collection', { tab: 'cuties', id: 'g-hindenburg' }); }); await adv(p, 0.8); const r = await get(p, () => { const r = theClaw.stage.rect; return [r.left + r.width / 2, r.top + r.height / 2]; });
     await p.touchscreen.tap(...r); assert.equal(await said(), 'Harrumph.'); await p.waitForTimeout(400); assert.ok(await boxIn(), `the line is cut off at ${w}x${h}`); await shot(p, `phone-cute-${w}`); await ph.close();
+  }
+}
+if (runs('arc')) {
+  const said = () => get(p, () => { const e = document.getElementById('shout'); return e.classList.contains('on') ? e.textContent.trim() : ''; }), boxIn = () => get(p, () => { const r = document.getElementById('shout').getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });
+  await openDeck(); await walk('arc'); await adv(p, 0.5); await shot(p, 'arc-home'); await press(p, 0); assert.equal(await get(p, () => theClaw.disp.station.id), 'arc'); await p.evaluate(() => { Math.random = () => 0; }); await press(p, 0);
+  const hold = on => p.evaluate(on => { fakePad.buttons[0].pressed = on; }, on); await hold(true); await adv(p, 1.8); await hold(false); await adv(p, 4.5); assert.ok(await get(p, () => theClaw.disp.landed)); await press(p, 0); await adv(p, 0.2); await shot(p, 'arc-capsule'); await hold(true); await adv(p, 1.4); await hold(false); await adv(p, 1.5);
+  assert.equal(await p.textContent('#rvName'), 'Bjorn Thunderson'); await press(p, 3); assert.equal(await said(), 'MITTEN PUNCH!'); assert.ok(await get(p, () => theClaw.stage.air > 0), 'the figure did not jump'); await shot(p, 'arc-shout'); await adv(p, 1.5); assert.equal(await get(p, () => theClaw.stage.air), 0); await press(p, 0); assert.equal(await mode(), 'gasha'); assert.equal(await said(), '', 'the line stayed on screen');
+  assert.equal(await get(p, () => theClaw.store.s.stomps ?? 0), 0, 'a fighter counted as a stomp'); await p.close(); p = await open(deck); assert.equal(await get(p, () => theClaw.store.count('j-bjorn')), 1); await deck.close();
+  for (const [w, h] of [[844, 390], [390, 844]]) {
+    const ph = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true }); p = await open(ph); await p.evaluate(() => { theClaw.store.update(s => { s.items['j-ring'] = 1; s.items['j-bjorn'] = 1; }); theClaw.go('collection', { tab: 'arc', id: 'j-bjorn' }); }); await adv(p, 0.8); const r = await get(p, () => { const r = theClaw.stage.rect; return [r.left + r.width / 2, r.top + r.height / 2]; });
+    await p.touchscreen.tap(...r); assert.equal(await said(), 'MITTEN PUNCH!'); await p.waitForTimeout(400); assert.ok(await boxIn(), `the line is cut off at ${w}x${h}`); await shot(p, `phone-arc-${w}`); await ph.close();
   }
 }
 // Tickets besides winning: the carpet, a sale, the daily visit, and a collection mark. By pad and by touch.
