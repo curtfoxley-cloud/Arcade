@@ -1,6 +1,8 @@
 // Local save data plus the few rules that touch it: tickets, tokens, and what you own.
 import { ITEMS, STATIONS } from '../data/catalog.js';
 import { RARITY } from '../data/rarity.js';
+import { PULLTAB, ticketId } from '../data/pulltabs.js';
+import { award, readTicket, validTicket } from '../pulltab/print.js';
 const KEY = 'the-claw.save';
 const fresh = () => ({
   v: 1, tickets: 15, tokens: 0, items: {},
@@ -9,6 +11,8 @@ const fresh = () => ({
   gasha: Object.fromEntries(STATIONS.map(s => [s.id, { credit: false, capsule: null }])),
   // Per station with a build: the parts in place on the current model. Finished models are in `items`.
   builds: Object.fromEntries(STATIONS.filter(s => s.build).map(s => [s.id, []])),
+  // A bought ticket that is not fully open yet, and the tickets in the three frames.
+  pull: { ticket: null }, frames: [],
   settings: { volume: 0.7, rumble: true, quality: 'high' },
   stats: { plays: 0, wins: 0, capsules: 0 }, seenHelp: false,
 });
@@ -24,7 +28,7 @@ export class Store {
   }
   static migrate(d) {
     const f = fresh(); const s = { ...f, ...d };
-    for (const k of ['claw', 'gasha', 'builds', 'settings', 'stats']) s[k] = { ...f[k], ...d[k] };
+    for (const k of ['claw', 'gasha', 'builds', 'pull', 'settings', 'stats']) s[k] = { ...f[k], ...d[k] };
     // The first version had one machine and one layout.
     if (s.claw.layout) s.claw.layouts = { northstar: s.claw.layout, ...s.claw.layouts }; delete s.claw.layout;
     // Before there were several stations, the dumpling one was stored flat.
@@ -32,6 +36,7 @@ export class Store {
     for (const g of Object.values(s.gasha)) if (g.capsule && !ITEMS.has(g.capsule.id)) g.capsule = null;
     s.items = Object.fromEntries(Object.entries(d.items ?? {}).filter(([id, n]) => ITEMS.has(id) && n > 0));
     for (const t of STATIONS) if (t.build) { const p = s.builds[t.id]; s.builds[t.id] = Array.isArray(p) ? t.build.slots.map(q => q.id).filter(id => p.includes(id)) : []; }
+    if (!validTicket(s.pull.ticket)) s.pull.ticket = null; s.frames = (Array.isArray(s.frames) ? s.frames : []).filter(id => ITEMS.get(id)?.art && s.items[id]).slice(0, 3);
     for (const k of ['tickets', 'tokens']) s[k] = Number.isFinite(s[k]) ? Math.max(0, Math.floor(s[k])) : f[k];
     return s;
   }
@@ -47,6 +52,13 @@ export class Store {
   tradeDuplicate(id) { if (this.count(id) < 2) return 0; const n = RARITY[ITEMS.get(id).rarity].trade; this.s.items[id]--; this.s.tokens += n; this.save(); return n; }
   redeemPrice(id) { const i = ITEMS.get(id); return i.source === 'claw' || i.built ? null : RARITY[i.rarity].redeem; }
   redeem(id) { const p = this.redeemPrice(id); if (p == null || this.count(id) || this.s.tokens < p) return false; this.s.tokens -= p; this.collect(id); return true; }
+  // Every tab is open: the ticket goes in the album, and a win pays.
+  finishTicket(rand = Math.random) {
+    const t = this.s.pull.ticket; if (!t || !t.open.every(Boolean)) return null; const { row, prize } = readTicket(t), id = ticketId(t.design, t.finish); this.s.pull.ticket = null; this.s.tickets += prize.tickets ?? 0;
+    const list = { special: PULLTAB.trinkets, commemorative: PULLTAB.rare }[prize.id], extra = list ? award(list, i => this.count(i), rand).id : null, isNew = this.collect(id); return { row, prize, id, isNew, extra, extraNew: extra ? this.collect(extra) : false };
+  }
+  // Three frames. A fourth favorite replaces the oldest.
+  frame(id) { const f = this.s.frames; this.s.frames = f.includes(id) ? f.filter(q => q !== id) : [...f, id].slice(-3); this.save(); return this.s.frames.includes(id); }
   // Building a model out of parts.
   building(station) { return station.build?.models.find(m => !this.count(m.id)) ?? null; }
   needed(station) { return this.building(station) ? station.build.slots.map(q => q.id).filter(id => !this.s.builds[station.id].includes(id)) : []; }

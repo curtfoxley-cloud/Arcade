@@ -3,11 +3,13 @@ import * as THREE from 'three';
 import { buildModel } from './models.js';
 import { dented, meshFor, MAT, plain } from './materials.js';
 import { capsuleMesh } from './capsule.js';
+import { ticketModel } from './ticket.js';
 import { Squish } from '../gasha/squish.js';
 import { RARITY } from '../data/rarity.js';
 
 export class Stage {
-  constructor(env) {
+  constructor(env, view) {
+    this.view = view;
     this.scene = new THREE.Scene(); this.scene.environment = env; this.scene.environmentIntensity = 0.42; this.cam = new THREE.PerspectiveCamera(30, 1, 0.1, 60); this.cam.position.set(0, 0.55, 5.2); this.cam.lookAt(0, 0, 0);
     this.scene.add(new THREE.HemisphereLight('#fff4e0', '#7a3b4a', 1.1)); const k = new THREE.DirectionalLight('#fff1d8', 1.9); k.position.set(2.5, 4, 4); this.scene.add(k);
     this.dim = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshBasicMaterial({ color: '#2a1220', transparent: true, opacity: 0.86, depthWrite: false })); this.dim.position.z = -8; this.dim.renderOrder = -10; this.scene.add(this.dim);
@@ -17,16 +19,20 @@ export class Stage {
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.6, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#2a0a14', transparent: true, opacity: 0.35, depthWrite: false })); this.scene.add(this.shadow);
     this.holder = new THREE.Group(); this.scene.add(this.holder); this.u = { uPoke: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(0, -1, 0) }, uDepth: { value: 0 } }; this.ray = new THREE.Raycaster(); this.item = null; this.spin = 0; this.bits = [];
   }
-  clear() { this.holder.clear(); this.item = null; this.capsule = null; this.bits = []; this.scene.remove(...(this.loose ?? [])); this.loose = []; }
+  clear() { this.live?.dispose(); this.live = null; this.foot.visible = this.rim.visible = this.shadow.visible = true; this.holder.clear(); this.item = null; this.capsule = null; this.bits = []; this.scene.remove(...(this.loose ?? [])); this.loose = []; }
   #put(item) {
-    const model = buildModel(item), soft = !!item.squish; this.item = item; this.softItem = soft; this.squish = new Squish(item.squish);
-    this.mesh = meshFor(model, 1, k => soft ? dented(k, this.u) : MAT[k]); this.fit = soft ? 1.45 / Math.max(model.size.x, model.size.y, model.size.z * 0.9) : Math.min(1.9 / Math.max(model.size.x, model.size.z * 0.9), 1.45 / model.size.y); this.mesh.scale.setScalar(this.fit); this.mesh.position.set(-model.center.x * this.fit, -model.minY * this.fit, -model.center.z * this.fit); this.half = model.size.y * this.fit / 2; this.model = model;
+    const model = item.art ? ticketModel(this.view, item) : buildModel(item), soft = !!item.squish; this.item = item; this.softItem = soft; this.squish = new Squish(item.squish);
+    this.mesh = model.group ?? meshFor(model, 1, k => soft ? dented(k, this.u) : MAT[k]); this.fit = soft ? 1.45 / Math.max(model.size.x, model.size.y, model.size.z * 0.9) : Math.min(1.9 / Math.max(model.size.x, model.size.z * 0.9), 1.45 / model.size.y); this.mesh.scale.setScalar(this.fit); this.mesh.position.set(-model.center.x * this.fit, -model.minY * this.fit, -model.center.z * this.fit); this.half = model.size.y * this.fit / 2; this.model = model;
     // Pivot sits on the plinth so squishing flattens onto it.
     this.pivot = new THREE.Group(); this.pivot.add(this.mesh); this.pivot.position.y = -this.half; this.holder.add(this.pivot); this.age = 0; this.yaw = soft ? 0 : item.source === 'claw' ? -0.4 : -0.15; this.pitch = item.tilt ?? 0; this.vyaw = 0; this.grow = 1; this.u.uDepth.value = 0;
     this.rays.material.color.set(RARITY[item.rarity].color);
   }
   show(item, { hop = true } = {}) { this.clear(); this.#put(item); if (hop) { this.grow = 0.3; this.squish.kick(-5); } }
   showCapsule(item, color, style) { this.clear(); this.#put(item); this.pivot.visible = false; this.capsule = capsuleMesh(color, style); this.capsule.scale.setScalar(2.7); this.holder.add(this.capsule); this.twist = 0; this.wob = 0; this.rays.material.color.set('#ffd98a'); }
+  // A pull-tab ticket, facing you.
+  showTicket(live) { this.clear(); this.live = live; this.foot.visible = this.rim.visible = this.shadow.visible = false; live.group.scale.setScalar(1.2); live.group.rotation.x = -0.13; this.holder.add(live.group); this.rays.material.color.set('#ffd98a'); }
+  // The box around tab i, in screen pixels.
+  tabBox(i) { this.live.group.updateWorldMatrix(true, false); this.cam.updateMatrixWorld(); const [a, b] = this.live.corners(i).map(v => this.live.group.localToWorld(v).project(this.cam)); return { x0: (a.x + 1) / 2 * innerWidth, x1: (b.x + 1) / 2 * innerWidth, y0: (1 - a.y) / 2 * innerHeight, y1: (1 - b.y) / 2 * innerHeight }; }
   // p goes 0 to 1 as the player twists.
   setTwist(p) { this.twist = p; }
   pop() {
@@ -51,7 +57,7 @@ export class Stage {
   up() { const m = this.mode; this.mode = null; this.release(); return m; }
   release() { if (this.squish) { this.squish.press = 0; this.squish.lean = 0; } }
   update(dt, t, turn = 0) {
-    this.rays.rotation.z = t * 0.12; const base = -(this.half ?? 0.6); this.foot.position.y = base - 0.09; this.rim.position.y = base - 0.02; this.shadow.position.y = base + 0.005;
+    this.rays.rotation.z = t * 0.12; this.live?.update(dt, t); const base = -(this.half ?? 0.6); this.foot.position.y = base - 0.09; this.rim.position.y = base - 0.02; this.shadow.position.y = base + 0.005;
     if (this.capsule) { const w = this.twist; this.capsule.top.rotation.y = w * Math.PI * 1.5; this.capsule.top.position.y = w * 0.035; this.capsule.rotation.z = Math.sin(t * 40) * 0.025 * w; this.capsule.position.y = base + 0.81; this.shadow.scale.setScalar(1.1); }
     if (this.item && !this.capsule) {
       const s = this.squish; s.update(dt); if (!this.mode) this.age += dt; this.grow += (1 - this.grow) * Math.min(1, dt * 9); const g = this.grow; this.vyaw *= Math.exp(-dt * 3); this.yaw += this.vyaw * dt + turn * dt * 2.6; const xz = s.scaleXZ * g;

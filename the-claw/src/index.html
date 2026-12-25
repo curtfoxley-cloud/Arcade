@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>The Claw</title>
-<meta name="claude:search" content="The Claw is a playable 3D arcade game. Players steer physics-based claw machines to win toys and northern Minnesota fish, spend tickets at gashapon capsule machines with dumpling, Northwoods, and Great Lakes ship themes, build ships from parts, and fill a collection. Warm retro mall-arcade look. Works with gamepad, touch, and keyboard. Also called a crane game, UFO catcher, or gachapon game.">
+<meta name="claude:search" content="The Claw is a playable 3D arcade game. Players steer physics-based claw machines to win toys and northern Minnesota fish, spend tickets at gashapon capsule machines with dumpling, Northwoods, and Great Lakes ship themes, build ships from parts, tear open paper pull-tab tickets, and fill a collection. Warm retro mall-arcade look. Works with gamepad, touch, and keyboard. Also called a crane game, UFO catcher, or gachapon game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#2a1220">
 <style>/*CSS*/</style>
@@ -38,12 +38,23 @@
     <p class="hint" id="gashaHint"></p>
   </section>
 
+  <section id="pull" class="screen split">
+    <div class="left"><header><button class="corner" data-act="back">Leave</button><h2>Pull-Tab Palace</h2><button data-act="x" class="album">Album</button></header><div id="racks"></div></div>
+    <div class="right"><div class="slot"></div><div class="detail"><h2 id="ptName"></h2><div id="ptTable"></div><p id="ptNote"></p><div class="row"><button id="ptBuy" class="go"></button></div></div></div>
+  </section>
+
+  <section id="tear" class="screen">
+    <button class="corner" data-act="back">Leave</button>
+    <div class="slot"></div>
+    <div class="card"><p id="trTag"></p><h2 id="trName"></h2><p id="trText"></p><p id="trGain"></p><div class="row" id="trBtns"></div><p id="trHint"></p></div>
+  </section>
+
   <section id="reveal" class="screen">
     <div class="slot"></div>
     <div class="card"><p id="rvTag"></p><h2 id="rvName"></h2><p id="rvText"></p><p id="rvGain"></p><div class="row" id="rvBtns"></div><p id="rvHint"></p></div>
   </section>
 
-  <section id="collection" class="screen">
+  <section id="collection" class="screen split">
     <div class="left"><header><button class="corner" data-act="back">Back</button><div id="tabs"></div></header><div id="grid"></div></div>
     <div class="right"><div class="slot"></div><div class="detail"><p id="cdTag"></p><h2 id="cdName"></h2><p id="cdText"></p><div class="row" id="cdBtns"></div></div></div>
   </section>

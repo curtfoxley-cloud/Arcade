@@ -23,7 +23,7 @@ export function buildRoom() {
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 6.3), new THREE.MeshBasicMaterial({ transparent: true, map: canvasTex(840, 630, (c, w) => {
     c.textAlign = 'center'; c.lineJoin = 'round';
     for (const [t, y, s] of [['The', 215, 190], ['Claw', 480, 262]]) { c.font = `${s}px Shrikhand`; c.shadowColor = '#ff5a35'; c.shadowBlur = 46; c.strokeStyle = '#e4473a'; c.lineWidth = 26; c.strokeText(t, w / 2, y + 8); c.shadowBlur = 0; c.fillStyle = '#fff0cf'; c.fillText(t, w / 2, y); }
-  }) })); sign.scale.setScalar(0.76); sign.position.set(25, 13.4, -8.7); g.add(sign);
+  }) })); sign.scale.setScalar(0.76); sign.position.set(23.4, 13.4, -8.7); g.add(sign);
 
   // Out-of-order cabinets. Scenery, and labeled that way.
   const names = [['Moose Command', '#2fa394'], ['Tax Racer', '#e4573d'], ['Pong, Probably', '#f2b13d'], ['Lake Effect', '#5f8fd0'], ['Goose Trial', '#d9669a'], ['Brick Friend', '#8bbf5a']];

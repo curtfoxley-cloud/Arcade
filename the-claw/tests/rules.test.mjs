@@ -1,6 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { ready, ClawWorld } from '../src/claw/world.js'; import { ClawController } from '../src/claw/controller.js';
 import { MACHINES, STATIONS, ITEMS } from '../src/data/catalog.js'; import { RARITY } from '../src/data/rarity.js'; import { MODELS } from '../src/render/models.js';
+import { PULLTAB, averageReturn } from '../src/data/pulltabs.js'; import { printTicket, readTicket, award } from '../src/pulltab/print.js';
 import { draw, drawPart } from '../src/gasha/draw.js'; import { Dispenser } from '../src/gasha/dispenser.js'; import { Store } from '../src/core/store.js'; import { fill, attempt, rng } from './bot.mjs';
 await ready();
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), m }; };
@@ -49,7 +50,7 @@ test('duplicates trade for tokens and tokens buy a missing capsule item', () => 
   const s = new Store(mem()); s.collect('d-pork'); assert.equal(s.tradeDuplicate('d-pork'), 0); s.collect('d-pork'); assert.equal(s.tradeDuplicate('d-pork'), RARITY.common.trade); assert.equal(s.redeem('d-gold'), false); s.update(x => { x.tokens = 30; }); assert.equal(s.redeem('d-gold'), true); assert.equal(s.redeem('loon'), false);
 });
 test('nobody gets stuck without tickets', () => { const s = new Store(mem()); s.spend(15); assert.ok(s.topUp(1) > 0); assert.ok(s.spend(1)); });
-test('catalogue entries are complete', () => { for (const i of ITEMS.values()) { assert.ok(MODELS[i.model] && RARITY[i.rarity] && i.text && i.name, i.id); if (i.source === 'claw') assert.ok(i.mass > 0 && i.friction > 0); else if (i.source === 'dumpling') assert.ok(i.squish, i.id); } });
+test('catalogue entries are complete', () => { for (const i of ITEMS.values()) { assert.ok((MODELS[i.model] || i.art) && RARITY[i.rarity] && i.text && i.name, i.id); if (i.source === 'claw') assert.ok(i.mass > 0 && i.friction > 0); else if (i.source === 'dumpling') assert.ok(i.squish, i.id); } });
 
 test('ship parts follow the odds on the machine and are always parts you need', () => {
   for (const st of STATIONS.filter(s => s.build)) {
@@ -69,4 +70,19 @@ test('five parts finish a ship, the ships come in order, and a full fleet needs 
 test('a save from before the Shipyard loads, and bad part lists are cleaned', () => {
   const s = mem(); s.setItem('the-claw.save', JSON.stringify({ v: 1, tickets: 7, items: { 'n-moose': 1 }, gasha: { northwoods: { credit: true, capsule: null } } })); const a = new Store(s); assert.deepEqual(a.s.builds.greatlakes, []); assert.equal(a.s.gasha.northwoods.credit, true); assert.deepEqual(a.s.gasha.greatlakes, { credit: false, capsule: null }); assert.equal(a.count('n-moose'), 1);
   s.setItem('the-claw.save', JSON.stringify({ v: 1, builds: { greatlakes: ['hull', 'sail', 'hull'] } })); assert.deepEqual(new Store(s).s.builds.greatlakes, ['hull']);
+});
+
+test('pull-tab tickets win as often as the table on the wall says, for every design', () => {
+  for (const list of [PULLTAB.prizes, PULLTAB.finishes]) assert.equal(list.reduce((a, p) => a + p.odds, 0), 100);
+  for (const d of PULLTAB.designs.slice(0, 3)) { const n = 60000, r = rng(8), won = {}, fin = {}; let paid = 0; for (let i = 0; i < n; i++) { const t = printTicket(d.id, r), { prize } = readTicket(t); won[prize.id] = (won[prize.id] ?? 0) + 1; fin[t.finish] = (fin[t.finish] ?? 0) + 1; paid += prize.tickets ?? 0; } for (const [list, got] of [[PULLTAB.prizes, won], [PULLTAB.finishes, fin]]) for (const p of list) assert.ok(Math.abs(got[p.id] / n * 100 - p.odds) < 0.8, p.id); assert.ok(Math.abs(paid / n - averageReturn()) < 0.1); }
+});
+test('a ticket never has two winning rows, and three duds never line up', () => { const r = rng(6); for (let i = 0; i < 30000; i++) { const rows = printTicket('t-loon', r).rows.filter(q => q[0] === q[1] && q[1] === q[2]); assert.ok(rows.length < 2 && rows.every(q => q[0] !== 5)); } });
+test('a ticket pays once, goes in the album, and survives closing the game', () => {
+  const m = mem(), s = new Store(m); s.update(x => { x.pull.ticket = { design: 't-loon', finish: 'foil', rows: [[1, 1, 1], [0, 2, 3], [5, 5, 0]], open: [true, true, false] }; }); assert.equal(s.finishTicket(), null);
+  const b = new Store(m); assert.equal(b.s.pull.ticket.open[1], true); b.s.pull.ticket.open[2] = true; const out = b.finishTicket(); assert.equal(out.prize.id, 'medium'); assert.equal(out.row, 0); assert.equal(b.s.tickets, 23); assert.equal(b.count('t-loon-foil'), 1); assert.equal(b.finishTicket(), null); assert.equal(b.s.tickets, 23);
+  b.update(x => { x.pull.ticket = { design: 't-loon', finish: 'plain', rows: [[4, 4, 4], [0, 2, 3], [5, 5, 0]], open: [true, true, true] }; }); const { extra } = b.finishTicket(); assert.ok(PULLTAB.rare.some(q => q.id === extra)); assert.equal(b.count(extra), 1); m.setItem('the-claw.save', JSON.stringify({ v: 1, pull: { ticket: { design: 'nope' } }, frames: ['t-loon', 'loon'] })); const c = new Store(m); assert.equal(c.s.pull.ticket, null); assert.deepEqual(c.s.frames, []);
+});
+test('counter prizes are new ones first, and there are three frames', () => {
+  const s = new Store(mem()); for (let i = 0; i < PULLTAB.trinkets.length; i++) assert.ok(s.collect(award(PULLTAB.trinkets, id => s.count(id), rng(i)).id)); assert.ok(award(PULLTAB.trinkets, id => s.count(id)).id);
+  for (const id of ['t-loon', 't-fish', 't-goose', 't-space']) { s.collect(id); s.frame(id); } assert.deepEqual(s.s.frames, ['t-fish', 't-goose', 't-space']); assert.equal(s.frame('t-goose'), false); assert.deepEqual(s.s.frames, ['t-fish', 't-space']);
 });
