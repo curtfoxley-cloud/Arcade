@@ -19,6 +19,7 @@
     </nav>
     <div class="top">
       <button data-go="collection">Collection <i id="homeCount"></i></button>
+      <button data-go="challenges">Challenges <i id="homeReady" hidden></i></button>
       <button data-go="room">Room</button>
       <button data-go="settings">Settings</button>
     </div>
@@ -26,9 +27,10 @@
 
   <section id="claw" class="screen">
     <button class="corner" data-act="back">Leave</button>
+    <div id="roundBar" hidden><div id="rbTask"></div><div id="rbPips"></div><b id="rbLeft"></b></div>
     <div class="info"><b id="clawName"></b><span id="clawInfo"></span></div>
     <div id="joy" class="touch" aria-label="Move the claw"><div></div></div>
-    <div class="pads touch"><button data-act="y">Side view</button><button data-act="x">Prizes</button><button id="dropBtn" class="go" data-act="confirm">Lower</button></div>
+    <div class="pads touch"><button data-act="y">Side view</button><button id="clawX" data-act="x">Prizes</button><button id="dropBtn" class="go" data-act="confirm">Lower</button></div>
     <p class="hint" id="clawHint"></p>
   </section>
 
@@ -68,6 +70,11 @@
 
   <section id="picker" class="screen">
     <div class="drawer"><header><button class="corner" data-act="back">Back</button><h2 id="pkName"></h2></header><div id="pkGrid" class="cells"></div></div>
+  </section>
+
+  <section id="challenges" class="screen split">
+    <div class="left"><header><button class="corner" data-act="back">Back</button><h2>Challenges</h2></header><div id="chList"></div></div>
+    <div class="right"><div class="slot"></div><div class="detail"><p id="chTag"></p><h2 id="chName"></h2><p id="chTask"></p><p id="chText"></p><p id="chFacts"></p><div class="row" id="chBtns"></div></div></div>
   </section>
 
   <section id="settings" class="screen">

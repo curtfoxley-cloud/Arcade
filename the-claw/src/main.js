@@ -15,6 +15,9 @@ import { CounterView } from './render/counterView.js';
 import { LiveTicket } from './render/ticket.js';
 import { printTicket } from './pulltab/print.js';
 import { averageReturn, ticketId } from './data/pulltabs.js';
+import { ROUNDS, GOALS, AGAIN } from './data/challenges.js';
+import { Challenges, CHALLENGES } from './challenge/goals.js';
+import { Round, roundLayout } from './challenge/round.js';
 import { Shelves } from './room/shelves.js';
 import { roomModes } from './room/roomMode.js';
 import { Museum } from './render/museum.js';
@@ -34,16 +37,22 @@ async function start() {
   let def, cw, ctl, bay; const use = b => { bay = b; ({ def, cw, ctl } = b); };
   const stalls = STATIONS.map(station => { const disp = new Dispenser(station), view = new DispenserView(disp); const x = view.root.position.x = spotX(station.id); return { station, disp, view, x }; });
   let station, disp, stall; const useStall = q => { stall = q; ({ station, disp } = q); }; useStall(stalls[0]);
+  // The claw round being played, if any. While it is on, the machine holds the round's prizes, not its own.
+  let round = null; const challenges = new Challenges(store);
   const held = () => store.s.gasha[station.id];
   const counter = { view: new CounterView(), x: spotX(PULLTAB.id) }; counter.view.root.position.x = counter.x; view.scene.add(counter.view.root); const hang = () => counter.view.hang(view, store.s.frames); if (store.s.frames.length) hang();
   view.scene.add(...bays.map(b => b.view.root), ...stalls.map(q => q.view.root));
 
   // ---- Stock the claw machine ----
   const spawn = () => { const inside = new Set(cw.prizes.map(p => p.id)), free = def.pool.filter(id => !inside.has(id)); cw.addPrize(pick(free.length ? free : def.pool), ...cw.dropSpot(Math.random)); };
-  const saveLayout = () => store.update(s => { s.claw.layouts[def.id] = cw.layout(); });
+  const saveLayout = () => round || store.update(s => { s.claw.layouts[def.id] = cw.layout(); });
   function restack() { while (cw.prizes.length) cw.removePrize(cw.prizes[0]); while (cw.prizes.length < def.stock) { spawn(); for (let i = 0; i < 50; i++) cw.step(); } for (let i = 0; i < 240; i++) cw.step(); sweepLost(); }
   // A prize knocked into the chute during a restack, or lost through a wall, is replaced.
-  function sweepLost() { for (const p of [...cw.prizes]) { const t = p.body.translation(); if (t.y < -0.5 || Math.abs(t.x) > def.width / 2 + 0.3 || Math.abs(t.z) > def.depth / 2 + 0.3 || !(t.y < 9)) cw.removePrize(p); } }
+  function sweepLost() { const lost = []; for (const p of [...cw.prizes]) { const t = p.body.translation(); if (t.y < -0.5 || Math.abs(t.x) > def.width / 2 + 0.3 || Math.abs(t.z) > def.depth / 2 + 0.3 || !(t.y < 9)) { lost.push(p.id); cw.removePrize(p); } } return lost; }
+  // Swaps the machine's prizes for a round's, and back again from the save.
+  const park = () => { while (cw.prizes.length) cw.removePrize(cw.prizes[0]); cw.target = { ...cw.home }; ctl.vel.x = ctl.vel.z = 0; };
+  function startRound(d) { const b = bays.find(q => q.def.id === d.machine); use(b); saveLayout(); round = new Round(d); park(); cw.loadLayout(roundLayout(def, d)); for (let i = 0; i < 60; i++) cw.step(); }
+  function endRound() { if (!round) return; round = null; park(); cw.loadLayout(store.s.claw.layouts[def.id]); for (let i = 0; i < 60; i++) cw.step(); sweepLost(); while (cw.prizes.length < def.stock) spawn(); for (let i = 0; i < 200; i++) cw.step(); saveLayout(); }
   for (const b of [...bays].reverse()) {
     use(b); const saved = store.s.claw.layouts[def.id];
     if (saved?.length) { cw.loadLayout(saved); for (let i = 0; i < 60; i++) cw.step(); sweepLost(); while (cw.prizes.length < def.stock) { spawn(); for (let i = 0; i < 60; i++) cw.step(); } } else restack();
@@ -54,7 +63,7 @@ async function start() {
   // ---- Small UI helpers ----
   let mode = null, time = 0, toastT; const pressed = b => { b.classList.add('down'); setTimeout(() => b.classList.remove('down'), 120); };
   const toast = (msg, ms = 2600) => { $('toast').textContent = msg; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), ms); };
-  let lastTix; const purse = s => { $('tix').textContent = s.tickets; $('tok').textContent = s.tokens; if (lastTix != null && s.tickets > lastTix) { const p = $('purse'); p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump'); } lastTix = s.tickets; $('homeCount').textContent = `${Object.keys(s.items).length} of ${ITEMS.size}`; };
+  let lastTix; const purse = s => { $('tix').textContent = s.tickets; $('tok').textContent = s.tokens; if (lastTix != null && s.tickets > lastTix) { const p = $('purse'); p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump'); } lastTix = s.tickets; $('homeCount').textContent = `${Object.keys(s.items).length} of ${ITEMS.size}`; const n = challenges.waiting.length; $('homeReady').hidden = !n; $('homeReady').textContent = `${n} done`; };
   store.listeners.add(purse); purse(store.s);
   const keyName = { confirm: ['A', 'Space'], back: ['B', 'Esc'], x: ['X', 'C'], y: ['Y', 'V'], move: ['Stick', 'Arrows'], turn: ['R stick', 'Q / E'] };
   const hint = (el, list) => { el.replaceChildren(...list.flatMap(([k, t]) => { const b = document.createElement('kbd'); b.textContent = keyName[k][input.device === 'pad' ? 0 : 1]; return [b, ' ' + t]; })); };
@@ -84,35 +93,48 @@ async function start() {
 
   // ---- Modes ----
   const home = { name: 'home', id: 'home', menu: true, world: true, focus: 'claw',
-    enter() { this.frame(); }, frame() { const at = Math.max(0, ARCADE.indexOf(document.activeElement?.dataset?.go) + 1); const n = $('spots'), room = n.scrollWidth - n.clientWidth, lean = at ? (at - 1) / (ARCADE.length - 1) * 2 - 1 : room > 4 ? n.scrollLeft / room * 2 - 1 : 0; view.aim(V(MID + lean * 6, 7.2, 31), V(MID + lean * 5.2, 5.7, 0), { width: innerWidth < innerHeight ? 41 : 37 }); view.lightOn(MID, 0, true); },
+    enter() { this.frame(); const n = challenges.waiting.length; if (n > (this.told ?? 0)) toast(n > 1 ? `${n} challenges are done. Your tickets are waiting in Challenges.` : `Challenge done: ${challenges.waiting[0].name}. Your tickets are waiting in Challenges.`, 3600); this.told = n; }, frame() { const at = Math.max(0, ARCADE.indexOf(document.activeElement?.dataset?.go) + 1); const n = $('spots'), room = n.scrollWidth - n.clientWidth, lean = at ? (at - 1) / (ARCADE.length - 1) * 2 - 1 : room > 4 ? n.scrollLeft / room * 2 - 1 : 0; view.aim(V(MID + lean * 6, 7.2, 31), V(MID + lean * 5.2, 5.7, 0), { width: innerWidth < innerHeight ? 41 : 37 }); view.lightOn(MID, 0, true); },
     // The ticket art needs small pictures of prizes. Make one now and then while nothing else is going on.
     warm: [...new Set(PULLTAB.designs.flatMap(d => d.symbols))], idle: 0,
     update() { this.frame(); if (this.warm.length && ++this.idle > 90 && this.idle % 12 === 0) view.icon(ITEMS.get(this.warm.pop())); for (const q of stalls) q.disp.update(1 / 60); }, action(a) { if (a === 'menu') go('settings'); } };
 
   const claw = { name: 'claw', id: 'claw', world: true, acc: 0, yaw: 0, goal: 0, result: [], pitch: 0,
-    enter() { $('clawName').textContent = def.name; const n = def.pool.filter(i => store.count(i)).length; $('clawInfo').textContent = `${def.cost} ticket a play\nGrip ${'●'.repeat(def.gripRating)}${'○'.repeat(5 - def.gripRating)}, always\n${n} of ${def.pool.length} prizes found`; this.hints(); this.gift(); if (!store.s.seenHelp) { store.update(s => { s.seenHelp = true; }); toast('Line up the ring over a prize, then lower. The red chute is yours.', 5200); } },
+    enter() { $('claw').classList.toggle('round', !!round); $('roundBar').hidden = !round; $('clawX').textContent = round ? 'Start over' : 'Prizes'; if (round) { this.hints(); this.bar(); return; } $('clawName').textContent = def.name; const n = def.pool.filter(i => store.count(i)).length; $('clawInfo').textContent = `${def.cost} ticket a play\nGrip ${'●'.repeat(def.gripRating)}${'○'.repeat(5 - def.gripRating)}, always\n${n} of ${def.pool.length} prizes found`; this.hints(); this.gift(); if (!store.s.seenHelp) { store.update(s => { s.seenHelp = true; }); toast('Line up the ring over a prize, then lower. The red chute is yours.', 5200); } },
     exit() { audio.motor(0); this.showAll(true); input.touch.x = input.touch.y = 0; this.goal = 0; saveLayout(); },
     // From the side, the neighbors would block the view.
     showAll(on) { this.alone = !on; },
+    // The goal, how much of it is done, and what is left.
+    bar() { const r = round, n = r.def.goal.count, left = r.left; $('rbTask').textContent = r.def.task; if ($('rbPips').children.length !== n) $('rbPips').replaceChildren(...Array.from({ length: n }, () => document.createElement('i'))); [...$('rbPips').children].forEach((q, i) => q.classList.toggle('on', i < r.have)); const s = Math.ceil(left), t = r.timed ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : left === 0 ? 'Last play' : `${left} play${left > 1 ? 's' : ''} left`; if ($('rbLeft').textContent !== t) $('rbLeft').textContent = t; $('rbLeft').classList.toggle('low', r.timed ? s <= 15 : left <= 1); },
+    // The claw is at rest and the round is decided.
+    roundOver() { const r = round, back = { id: r.def.id, won: r.state === 'won', have: r.have, ...challenges.finishRound(r) }, queue = this.prizes ?? []; this.prizes = []; this.settle = 0; endRound(); if (back.won) audio.win(true); else audio.miss(); if (queue.length) go('reveal', { queue, back: 'challenges', arg: back }); else go('challenges', back); },
     gift() { const g = store.topUp(def.cost); if (g) toast(`Someone left ${g} tickets in the return slot. They are yours now.`, 3600); },
-    hints() { const s = ctl.state; $('dropBtn').textContent = s === 'lower' ? 'Grab' : 'Lower'; $('dropBtn').disabled = ctl.busy && s !== 'lower'; hint($('clawHint'), s === 'lower' ? [['confirm', 'Grab now']] : [['move', 'Move'], ['confirm', 'Lower'], ['y', 'Side view'], ['x', 'Prizes'], ['back', 'Leave']]); $('clawHint').style.visibility = ctl.busy && s !== 'lower' ? 'hidden' : ''; },
+    hints() { const s = ctl.state; $('dropBtn').textContent = s === 'lower' ? 'Grab' : 'Lower'; $('dropBtn').disabled = ctl.busy && s !== 'lower'; hint($('clawHint'), s === 'lower' ? [['confirm', 'Grab now']] : [['move', 'Move'], ['confirm', 'Lower'], ['y', 'Side view'], ['x', round ? 'Start over' : 'Prizes'], ['back', 'Leave']]); $('clawHint').style.visibility = ctl.busy && s !== 'lower' ? 'hidden' : ''; },
     action(a) {
       if (a === 'confirm') {
         if (ctl.state === 'lower') { ctl.grab(); audio.press(); return; } if (ctl.busy) return;
         if (ctl.overChute) { toast('That is the chute. Move over a prize first.'); return; }
-        this.gift(); if (!store.spend(def.cost)) return; store.update(s => { s.claw.inPlay = def.cost; s.stats.plays++; }); this.result = []; pressed($('dropBtn')); audio.press(); ctl.lower();
+        this.gift(); if (!store.spend(def.cost)) return; store.update(s => { s.claw.inPlay = def.cost; s.stats.plays++; }); round?.play(); if (round) this.bar(); this.result = []; pressed($('dropBtn')); audio.press(); ctl.lower();
       } else if (a === 'y') this.goal = this.goal ? 0 : 1.25; else if (ctl.busy) { if (a === 'back' || a === 'x' || a === 'menu') toast('The claw is working. One second.', 1200); }
+      else if (round && a === 'back') { const id = round.def.id, queue = this.prizes ?? []; this.prizes = []; this.settle = 0; endRound(); if (queue.length) go('reveal', { queue, back: 'challenges', arg: { id } }); else go('challenges', { id }); }
+      else if (round && a === 'x') { const d = round.def; this.settle = 0; startRound(d); this.bar(); toast('Fresh start. The prizes are back in place.', 1800); }
       else if (a === 'back') go('home'); else if (a === 'x') go('collection', { tab: def.id }); else if (a === 'menu') go('settings');
     },
     finish() {
-      store.update(s => { s.claw.inPlay = 0; }); sweepLost();
-      while (cw.prizes.length < def.stock) spawn();
-      const won = this.result; this.result = [];
+      store.update(s => { s.claw.inPlay = 0; }); const lost = sweepLost(), won = this.result; this.result = [];
+      if (round) { this.roundPlay(won, lost); return; } while (cw.prizes.length < def.stock) spawn();
       if (!won.length) { toast(pick(MISS)); audio.miss(); this.settle = 2; return; }
-      const queue = won.map(id => { const isNew = store.collect(id), t = RARITY[ITEMS.get(id).rarity].tickets; store.update(s => { s.tickets += t; s.stats.wins++; }); return { item: ITEMS.get(id), isNew, gain: `+${t} tickets` }; });
+      const queue = won.map(id => this.keep(id));
       this.settle = 0; for (let i = 0; i < 200; i++) cw.step(); saveLayout(); go('reveal', { queue, back: 'claw' });
     },
+    // Every prize is yours, in a round or not.
+    keep(id) { const isNew = store.collect(id), t = RARITY[ITEMS.get(id).rarity].tickets; store.update(s => { s.tickets += t; s.stats.wins++; }); return { item: ITEMS.get(id), isNew, gain: `+${t} tickets` }; },
+    // In a round the prizes wait until the end, so nothing stops the clock or the player.
+    roundPlay(won, lost) {
+      for (const id of lost) cw.addPrize(id, ...cw.dropSpot(Math.random)); let hit = 0; for (const id of won) { (this.prizes ??= []).push(this.keep(id)); if (round.win(id)) hit++; } this.bar(); if (round.state !== 'on') { this.roundOver(); return; }
+      if (hit) { audio.coin(); toast(`${ITEMS.get(won[0]).name}. ${round.have} of ${round.def.goal.count}.`, 1600); } else if (won.length) { audio.coin(); toast(`${ITEMS.get(won[0]).name}. Yours to keep, but not on the list.`, 2000); } else { audio.miss(); toast(pick(MISS), 1500); }
+    },
     update(dt) {
+      if (round) { const m = input.axes; if (Math.hypot(m.x, m.y) > 0.1) round.start(); round.tick(dt); this.bar(); if (!ctl.busy && round.state === 'lost') { this.roundOver(); return; } }
       this.acc = Math.min(this.acc + dt, 0.05); const ax = input.axes, c = Math.cos(this.yaw), s = Math.sin(this.yaw), axes = { x: ax.x * c + ax.y * s, y: -ax.x * s + ax.y * c };
       if (!ctl.busy) this.goal = Math.max(-1.4, Math.min(1.4, this.goal + (input.look.x + (input.held('rb') ? 0.6 : 0) - (input.held('lb') ? 0.6 : 0)) * dt * 2.2));
       this.yaw += (this.goal - this.yaw) * (1 - Math.exp(-dt * 8));
@@ -149,14 +171,14 @@ async function start() {
   };
 
   const reveal = { name: 'reveal', id: 'reveal', world: true, stage: true,
-    enter({ queue, capsule, back }) { this.back = back; this.queue = queue ?? []; this.cap = capsule; this.path = 0; this.menu = !capsule; if (capsule) { stage.showCapsule(capsule.item, capsule.color, station.look.capsule); $('rvTag').textContent = station.name; $('rvTag').style.color = ''; $('rvName').textContent = 'Twist it open'; $('rvText').textContent = ''; $('rvGain').textContent = ''; $('rvBtns').replaceChildren(); this.waitUp = input.held('confirm'); this.hints(); } else this.next(); this.slot(); },
+    enter({ queue, capsule, back, arg }) { this.back = back; this.arg = arg; this.queue = queue ?? []; this.cap = capsule; this.path = 0; this.menu = !capsule; if (capsule) { stage.showCapsule(capsule.item, capsule.color, station.look.capsule); $('rvTag').textContent = station.name; $('rvTag').style.color = ''; $('rvName').textContent = 'Twist it open'; $('rvText').textContent = ''; $('rvGain').textContent = ''; $('rvBtns').replaceChildren(); this.waitUp = input.held('confirm'); this.hints(); } else this.next(); this.slot(); },
     exit() { stage.clear(); },
     slot() { stage.layout($('reveal').querySelector('.slot').getBoundingClientRect(), innerWidth, innerHeight); },
     hints() { const t = input.device === 'touch', k = keyName.confirm[input.device === 'pad' ? 0 : 1]; $('rvHint').textContent = this.cap ? (t ? 'Drag across the capsule to twist it.' : `Hold ${k}, or drag, to twist it.`) : !this.cur?.squish ? (t ? 'Drag to turn it.' : 'Drag, or use the right stick or Q and E, to turn it.') : (t ? 'Press it. Go on.' : `Click it, or hold ${keyName.y[input.device === 'pad' ? 0 : 1]}, to squish.`); },
     next() { const q = this.queue.shift(); stage.show(q.item); this.present(q); },
     present({ item, isNew, gain, tag, sound }) {
       this.cur = item; setTag($('rvTag'), item); if (isNew) $('rvTag').textContent += ', new'; if (tag) $('rvTag').textContent = tag; $('rvName').textContent = item.name; $('rvText').textContent = item.text; $('rvGain').textContent = gain ?? ''; if (sound) audio[sound](); else if (item.quiet) audio.bell(); else audio.win(RARITY_ORDER.indexOf(item.rarity) > 1); input.rumble(150, 0.6);
-      const b = []; if (this.back === 'gasha' && this.queue.length) b.push(btn('There is more in here', () => this.next(), 'go')); else if (this.back === 'gasha') b.push(btn('Another capsule', () => { go('gasha'); if (gasha.phase === 'pay') gasha.pay(); }), btn('Done', () => go('gasha'), 'go')); else b.push(btn(this.queue.length ? 'Next prize' : pick(['Keep it', 'Obviously mine', 'Onward']), () => this.queue.length ? this.next() : go(this.back), 'go'));
+      const b = []; if (this.back === 'gasha' && this.queue.length) b.push(btn('There is more in here', () => this.next(), 'go')); else if (this.back === 'gasha') b.push(btn('Another capsule', () => { go('gasha'); if (gasha.phase === 'pay') gasha.pay(); }), btn('Done', () => go('gasha'), 'go')); else b.push(btn(this.queue.length ? 'Next prize' : pick(['Keep it', 'Obviously mine', 'Onward']), () => this.queue.length ? this.next() : go(this.back, this.arg), 'go'));
       $('rvBtns').replaceChildren(...b); this.menu = true; this.hints(); if (input.device !== 'touch') b.at(-1).focus();
     },
     pop() { const { item, part } = this.cap; this.cap = null; const isNew = store.collect(item.id); store.update(s => { s.gasha[station.id].capsule = null; }); this.addPart(part); stage.pop(); audio.pop(); audio.boing(); this.present({ item, isNew, gain: isNew ? '' : `You have ${store.count(item.id)}. Trade extras for tokens in your collection.` }); },
@@ -166,7 +188,7 @@ async function start() {
       this.queue.push({ item: loosePart(m, slot), tag: `${station.build.thing[0].toUpperCase()}${station.build.thing.slice(1)} part`, sound: 'coin', gain: done ? `That is all ${n} parts.` : `${n - left} of ${n} parts for the ${m.name}` });
       if (done) this.queue.push({ item: ITEMS.get(done), tag: `Finished ${station.build.thing}`, sound: 'horn', gain: `Now in the ${station.build.name}` });
     },
-    action(a) { if (a === 'back' && !this.cap) { if (this.queue.length) this.next(); else go(this.back); } },
+    action(a) { if (a === 'back' && !this.cap) { if (this.queue.length) this.next(); else go(this.back, this.arg); } },
     twist(n) { const p = Math.floor(this.path * 9); this.path += n; if (Math.floor(this.path * 9) !== p) { audio.ratchet(); input.rumble(10, 0.2); } stage.setTwist(Math.min(1, this.path)); if (this.path >= 1) this.pop(); },
     update(dt) { this.slot(); if (this.cap) { const h = input.held('confirm'); if (!h) this.waitUp = false; else if (!this.waitUp) this.twist(dt * 1.1); } else squishKeys(); stage.update(dt, time, turnAxis()); },
     down(e) { if (this.cap) { this.px = [e.clientX, e.clientY]; return; } grabItem(e); }, move(e) { if (this.cap) { if (this.px) { const d = Math.hypot(e.clientX - this.px[0], e.clientY - this.px[1]); this.px = [e.clientX, e.clientY]; this.twist(d / 420); } } else stage.move(e.clientX, e.clientY); }, up() { this.px = null; dropItem(); },
@@ -228,7 +250,7 @@ async function start() {
     select(id, force) {
       if (id === this.sel && !force) return; this.sel = id; const item = ITEMS.get(id), n = store.count(id), claimed = n > 0, st = this.col.station; for (const c of $('grid').children) c.classList.toggle('sel', c.dataset.id === id); setTag($('cdTag'), item); const row = []; if (st) { this.build(st, item, n); return; }
       if (claimed) { stage.show(item, { hop: true }); $('cdName').textContent = item.name; $('cdText').textContent = item.text; if (item.art) { const up = store.s.frames.includes(id); row.push(btn(up ? 'Take out of the frame' : 'Frame it', () => { const on = store.frame(id); hang(); toast(on ? 'Framed. It hangs on the front of the counter.' : 'Back in the album.', 2000); this.refresh(id); $('cdBtns').querySelector('button')?.focus(); })); } if (n > 1) { const t = RARITY[item.rarity].trade; row.push(btn(`Trade an extra for ${t} token${t > 1 ? 's' : ''}`, () => { store.tradeDuplicate(id); audio.coin(); this.refresh(id); })); } }
-      else { stage.clear(); $('cdName').textContent = 'Not found yet'; const p = store.redeemPrice(id); if (p == null) $('cdText').textContent = `It is somewhere in ${COLLECTIONS.find(c => c.id === this.tab).machine}.`; else { $('cdText').textContent = `Find it ${item.source === PULLTAB.id ? 'at Pull-Tab Palace' : 'in a capsule'}, or claim it for ${p} tokens.`; const b = btn(`Claim for ${p} tokens`, () => { if (store.redeem(id)) { audio.win(true); this.refresh(id); } }, 'go'); b.disabled = store.s.tokens < p; row.push(b); } }
+      else { stage.clear(); $('cdName').textContent = 'Not found yet'; const p = store.redeemPrice(id); if (p == null) $('cdText').textContent = item.how ?? `It is somewhere in ${COLLECTIONS.find(c => c.id === this.tab).machine}.`; else { $('cdText').textContent = `Find it ${item.source === PULLTAB.id ? 'at Pull-Tab Palace' : 'in a capsule'}, or claim it for ${p} tokens.`; const b = btn(`Claim for ${p} tokens`, () => { if (store.redeem(id)) { audio.win(true); this.refresh(id); } }, 'go'); b.disabled = store.s.tokens < p; row.push(b); } }
       $('cdBtns').replaceChildren(...row);
     },
     // The build tab: finished models, the one in progress, and the ones still on paper.
@@ -244,6 +266,28 @@ async function start() {
     down: grabItem, move: e => stage.move(e.clientX, e.clientY), up: dropItem,
   };
 
+  // ---- Challenges ----
+  const clock = n => n >= 60 ? `${Math.floor(n / 60)}:${String(Math.round(n % 60)).padStart(2, '0')}` : `${Math.round(n)} seconds`;
+  const chal = { name: 'challenges', id: 'challenges', menu: true, stage: true, sel: ROUNDS[0].id,
+    enter(arg) { this.end = arg?.won != null ? arg : null; this.fill(); this.select(arg?.id ?? this.sel, true); if (input.device !== 'touch') ($('chBtns').querySelector('button') && this.end ? $('chBtns').querySelector('button') : $('chList').querySelector('.sel')).focus(); $('chList').querySelector('.sel').scrollIntoView({ block: 'nearest' }); },
+    exit() { stage.clear(); this.end = null; },
+    status(c) { return challenges.ready(c.id) ? `Collect ${c.reward} tickets` : challenges.done(c.id) ? 'Done' : c.kind ? `${challenges.progress(c)} of ${c.count}` : c.limit.seconds ? `${clock(c.limit.seconds)} on the clock` : `${c.limit.plays} plays`; },
+    fill() {
+      const card = c => { const b = document.createElement('button'), im = new Image(), t = document.createElement('b'), u = document.createElement('span'); b.className = 'chal'; b.dataset.id = c.id; b.classList.toggle('done', challenges.done(c.id)); b.classList.toggle('ready', challenges.ready(c.id)); im.src = view.thumb(ITEMS.get(c.icon)); im.alt = ''; t.textContent = c.name; u.textContent = this.status(c); b.append(im, t, u); b.onclick = () => { if (this.sel === c.id && input.device !== 'touch') { const f = $('chBtns').querySelector('button:not(:disabled)'); if (f) f.click(); return; } audio.ui(); this.select(c.id); }; b.onfocus = () => { if (input.device !== 'touch') this.select(c.id); }; return b; };
+      const head = t => { const h = document.createElement('h3'); h.textContent = t; return h; }; $('chList').replaceChildren(head('Claw rounds'), ...ROUNDS.map(card), head('Long goals'), ...GOALS.map(card));
+    },
+    select(id, force) {
+      if (id === this.sel && !force) return; if (id !== this.sel) this.end = null; this.sel = id; const c = CHALLENGES.find(q => q.id === id), q = challenges.get(id), e = this.end, machine = MACHINES.find(m => m.id === c.machine), b = [], facts = []; for (const k of $('chList').querySelectorAll('.chal')) k.classList.toggle('sel', k.dataset.id === id); stage.show(ITEMS.get(c.icon), { hop: true });
+      $('chTag').textContent = e ? e.won ? e.best ? 'Finished, with a new best' : 'Finished' : `Not this time. ${e.have} of ${c.goal.count}.` : challenges.done(id) ? 'Done' : c.kind ? `${challenges.progress(c)} of ${c.count}` : machine.name; $('chName').textContent = c.name; $('chTask').textContent = c.task; $('chText').textContent = c.text;
+      if (!c.kind) { facts.push(c.limit.seconds ? `${clock(c.limit.seconds)} on the clock. It starts when you move.` : `${c.limit.plays} plays. The prizes always start in the same spots.`, `${machine.cost} ticket a play, and you keep what you win.`); if (q.best != null) facts.push(c.limit.seconds ? `Best: ${clock(q.best)}` : `Best: ${q.best} play${q.best > 1 ? 's' : ''}`); if (e?.again) facts.push(`+${e.again} tickets for doing it again.`); }
+      if (!challenges.done(id)) facts.push(`Reward: ${c.reward} tickets`); else if (q.paid && !c.kind && !e) facts.push(`Doing it again pays ${AGAIN} tickets.`); $('chFacts').textContent = facts.join('\n');
+      if (challenges.ready(id)) b.push(btn(`Collect ${c.reward} tickets`, () => this.collect(id), 'go')); if (!c.kind) b.push(btn(e && !e.won ? 'Try again' : challenges.done(id) ? 'Play again' : 'Start', () => { startRound(c); go('claw'); }, challenges.ready(id) ? '' : 'go')); $('chBtns').replaceChildren(...b); $('chBtns').parentElement.scrollTop = 0;
+    },
+    collect(id) { const r = challenges.collect(id); if (!r) return; audio.coin(); home.told = challenges.waiting.length; if (r.trophy) { go('reveal', { queue: [{ item: ITEMS.get(r.trophy), isNew: true, gain: 'It is in your collection.' }], back: 'challenges', arg: { id } }); return; } this.fill(); this.select(id, true); toast(`+${r.tickets} tickets. Management shook your hand.`, 2200); if (input.device !== 'touch') $('chList').querySelector('.sel').focus(); },
+    action(a) { if (a === 'back') go('home'); else if (a === 'menu') go('settings'); },
+    update(dt) { stage.layout($('challenges').querySelector('.slot').getBoundingClientRect(), innerWidth, innerHeight); stage.update(dt, time, turnAxis()); }, down: grabItem, move: e => stage.move(e.clientX, e.clientY), up: dropItem,
+  };
+
   let armed = 0; const settings = { name: 'settings', id: 'settings', menu: true, world: true, enter(_, from) { this.back = from; armed = 0; this.paint(); },
     paint() { const s = store.s.settings; $('vol').value = Math.round(s.volume * 100); $('volOut').textContent = s.volume ? Math.round(s.volume * 100) + '%' : 'Off'; $('sRumble').textContent = `Vibration: ${s.rumble ? 'on' : 'off'}`; $('sQuality').textContent = `Graphics: ${s.quality === 'high' ? 'full' : 'light'}`; $('sErase').textContent = armed ? 'Press again to erase' : 'Erase save'; $('sFull').disabled = !document.fullscreenEnabled; $('saveNote').textContent = store.persistent ? 'Your game saves on this device as you play.' : 'This browser is blocking saves. Progress will be lost when you close the game.'; },
     action(a) { if (a === 'back' || a === 'menu') go(this.back ?? 'home'); }, update() {} };
@@ -251,13 +295,13 @@ async function start() {
   $('sRumble').onclick = () => { store.update(s => { s.settings.rumble = !s.settings.rumble; }); input.rumbleOn = store.s.settings.rumble; input.rumble(80, 0.6); settings.paint(); };
   $('sQuality').onclick = () => { store.update(s => { s.settings.quality = s.settings.quality === 'high' ? 'low' : 'high'; }); view.setQuality(store.s.settings.quality); settings.paint(); };
   $('sFull').onclick = () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => toast('Full screen is not available here.')); };
-  $('sErase').onclick = () => { if (!armed) { armed = 1; settings.paint(); return; } armed = 0; store.reset(); for (const { disp: d } of stalls) { d.take(); d.unlocked = false; d.turned = 0; } hang(); for (const b of [...bays].reverse()) { use(b); restack(); saveLayout(); } settings.paint(); toast('Save erased. The shelves are bare again.'); };
+  $('sErase').onclick = () => { if (!armed) { armed = 1; settings.paint(); return; } armed = 0; if (round) { round = null; claw.prizes = []; settings.back = 'home'; } home.told = 0; store.reset(); for (const { disp: d } of stalls) { d.take(); d.unlocked = false; d.turned = 0; } hang(); for (const b of [...bays].reverse()) { use(b); restack(); saveLayout(); } settings.paint(); toast('Save erased. The shelves are bare again.'); };
 
   // ---- The collection room ----
   const shelves = new Shelves(store), museum = new Museum(view, shelves); view.scene.add(museum.root);
   const { room, picker } = roomModes({ store, view, input, audio, shelves, museum, go: (...a) => go(...a), btn: (label, fn, cls = '') => { const b = document.createElement('button'); b.textContent = label; b.className = cls; onTap(b, 'pointerup', () => { audio.press(); fn(); }); return b; }, hint, toast, setTag, turnAxis });
 
-  const MODES = { home, claw, gasha, pull, tear, reveal, collection, settings, room, picker };
+  const MODES = { home, claw, gasha, pull, tear, reveal, collection, settings, room, picker, challenges: chal };
 
   // ---- Pointer wiring ----
   for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => { audio.press(); const t = b.dataset.go; const m = bays.find(q => q.def.id === t), g = stalls.find(q => q.station.id === t); if (m) { use(m); go('claw'); } else if (g) { useStall(g); go('gasha'); } else if (t === PULLTAB.id) go('pull'); else go(t, t === 'collection' ? {} : undefined); };
@@ -283,7 +327,7 @@ async function start() {
   const S = store.s.settings; audio.volume = S.volume; input.rumbleOn = S.rumble; if (S.quality !== 'high') view.setQuality(S.quality);
   addEventListener('visibilitychange', () => { if (document.hidden) { audio.motor(0); if (!ctl.busy) saveLayout(); audio.ctx?.suspend?.(); } else if (audio.ctx) audio.ctx.resume(); });
   // Machines far from the camera's target are not drawn. The short wait lets the camera arrive first.
-  let near = 0; const spotNow = () => { const m = mode === reveal ? reveal.back : mode.name; return m === 'claw' ? bay : m === 'gasha' ? stall : m === 'tear' || m === 'pull' ? counter : null; };
+  let near = 0; const spotNow = () => { const m = mode === reveal ? reveal.back : mode.name; return m === 'claw' || (m === 'challenges' && mode === reveal) ? bay : m === 'gasha' ? stall : m === 'tear' || m === 'pull' ? counter : null; };
   const inRoom = () => mode === room || mode === picker;
   const cull = dt => { if (inRoom()) { museum.root.visible = true; for (const q of [...bays, ...stalls, counter]) q.view.root.visible = false; return; } museum.root.visible = false; if (mode.world && Math.abs(view.cam.position.x - view.pos.x) > 100) { view.cam.position.copy(view.pos); view.at.copy(view.look); } const spot = spotNow(); near = spot ? near + dt : 0; for (const q of [...bays, ...stalls, counter]) q.view.root.visible = !spot || q === spot || (!(mode === claw && claw.alone) && (near < 0.7 || Math.abs(q.x - spot.x) < 8)); };
   const frame = dt => {
@@ -295,6 +339,6 @@ async function start() {
   let last = performance.now(), run = true; const loop = n => { if (run) { const dt = Math.min(0.1, (n - last) / 1000); last = n; frame(dt); } requestAnimationFrame(loop); };
   frame(1 / 60); $('boot').classList.add('gone'); requestAnimationFrame(loop);
   // Handle for automated tests and for poking around in the console.
-  globalThis.theClaw = { store, get cw() { return cw; }, get ctl() { return ctl; }, bays, use, stalls, useStall, get disp() { return disp; }, view, stage, input, go, frame, room, shelves, pause: v => { run = !v; }, get mode() { return mode.name; } };
+  globalThis.theClaw = { store, get cw() { return cw; }, get ctl() { return ctl; }, bays, use, stalls, useStall, get disp() { return disp; }, view, stage, input, go, frame, room, shelves, challenges, startRound, get round() { return round; }, pause: v => { run = !v; }, get mode() { return mode.name; } };
 }
 start().catch(e => { console.error(e); document.querySelector('#boot p').textContent = 'The arcade could not start. ' + (e?.message ?? e); });

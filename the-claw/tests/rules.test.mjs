@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { ready, ClawWorld } from '../src/claw/world.js'; import { ClawController } from '../src/claw/controller.js';
 import { MACHINES, STATIONS, ITEMS } from '../src/data/catalog.js'; import { RARITY } from '../src/data/rarity.js'; import { MODELS } from '../src/render/models.js';
 import { PULLTAB, averageReturn } from '../src/data/pulltabs.js'; import { printTicket, readTicket, award } from '../src/pulltab/print.js';
-import { draw, drawPart } from '../src/gasha/draw.js'; import { Dispenser } from '../src/gasha/dispenser.js'; import { Store } from '../src/core/store.js'; import { Shelves, SLOTS } from '../src/room/shelves.js'; import { DISPLAYS } from '../src/data/displays.js'; import { COLLECTIONS } from '../src/data/catalog.js'; import { fill, attempt, rng } from './bot.mjs';
+import { draw, drawPart } from '../src/gasha/draw.js'; import { Dispenser } from '../src/gasha/dispenser.js'; import { Store } from '../src/core/store.js'; import { Challenges } from '../src/challenge/goals.js'; import { Round, roundLayout } from '../src/challenge/round.js'; import { ROUNDS, GOALS, TROPHIES } from '../src/data/challenges.js'; import { Shelves, SLOTS } from '../src/room/shelves.js'; import { DISPLAYS } from '../src/data/displays.js'; import { COLLECTIONS } from '../src/data/catalog.js'; import { fill, attempt, rng } from './bot.mjs';
 await ready();
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), m }; };
 const D = MACHINES[0];
@@ -97,4 +97,24 @@ test('every cabinet can be filled, every collection has a cabinet, and the room 
   assert.deepEqual(DISPLAYS.flatMap(d => d.home).sort(), COLLECTIONS.map(c => c.id).sort()); const m = mem(), s = new Store(m), h = new Shelves(s); for (const id of ITEMS.keys()) s.collect(id);
   for (const d of DISPLAYS) { assert.equal(h.fill(d), Math.min(SLOTS, h.found(d)[1])); assert.equal(h.fill(d), 0); } h.at('prizes', 3).r = 1.5; h.favorite('prizes', 3); const b = new Store(m); assert.deepEqual(b.s.room, s.s.room);
   m.setItem('the-claw.save', JSON.stringify({ v: 1, items: { loon: 1 }, room: { prizes: [{ id: 'loon', r: 'x' }, { id: 'loon' }, { id: 'nope' }, 7], junk: [{ id: 'loon' }] } })); const c = new Shelves(new Store(m)); assert.deepEqual(c.at('prizes', 0), { id: 'loon', r: 0, fav: false }); assert.equal(c.shown('loon'), 1); assert.equal(c.room.junk, undefined);
+});
+
+test('every round starts from the same layout, with every prize inside, and can be won', () => {
+  for (const d of ROUNDS) { const m = MACHINES.find(q => q.id === d.machine), L = roundLayout(m, d), { from, count, each } = d.goal; assert.deepEqual(L.map(q => q[0]).sort(), [...d.stock].sort(), d.id); assert.ok(L.every(q => Math.abs(q[1]) < m.width / 2 && Math.abs(q[3]) < m.depth / 2 && q[2] > -0.2), d.id); const ok = d.stock.filter(i => !from || from.includes(i)); assert.ok((each ? new Set(ok).size : ok.length) >= count, d.id); assert.ok(ITEMS.has(d.icon)); for (const i of d.stock) assert.ok(m.pool.includes(i), i); }
+  assert.deepEqual(roundLayout(MACHINES[0], { ...ROUNDS[0], id: 'again' }), roundLayout(MACHINES[0], ROUNDS[0]));
+});
+test('a round counts only what it asks for, and a late prize still counts', () => {
+  const r = new Round({ limit: { plays: 3 }, goal: { from: ['brick', 'rock'], count: 2, each: true } }); r.play(); assert.equal(r.win('cone'), false); assert.ok(r.win('brick')); r.play(); assert.equal(r.win('brick'), false); assert.equal(r.state, 'on'); r.play(); assert.ok(r.win('rock')); assert.equal(r.state, 'won'); assert.equal(r.score, 3); assert.deepEqual(r.all, ['cone', 'brick', 'brick', 'rock']);
+  const t = new Round({ limit: { seconds: 10 }, goal: { count: 1 } }); t.tick(5); assert.equal(t.left, 10); t.start(); t.tick(11); assert.equal(t.state, 'lost'); t.win('cone'); assert.equal(t.state, 'won');
+});
+test('goals watch the save, stay done, pay once, and give a trophy at the end', () => {
+  const m = mem(), s = new Store(m), c = new Challenges(s), G = id => GOALS.find(g => g.id === id); for (const g of GOALS) { assert.ok(ITEMS.has(g.icon), g.id); for (const i of g.ids ?? []) assert.ok(ITEMS.has(i), i); }
+  const open = id => { s.s.pull.ticket = { design: id, finish: 'plain', rows: [[1, 2, 3], [0, 2, 3], [5, 5, 0]], open: [true, true, true] }; s.finishTicket(); s.save(); };
+  open('t-loon'); open('t-fish'); open('t-fish'); assert.equal(c.progress(G('route')), 0); assert.equal(c.progress(G('fiveways')), 1); open('t-loon'); open('t-fish'); open('t-lakes'); assert.ok(c.ready('route')); open('t-goose'); open('t-space'); assert.ok(c.ready('fiveways')); open('t-space'); assert.ok(c.ready('fiveways'));
+  const h = new Shelves(s); for (const i of ['loon', 'goose', 'n-owl', 'cone']) s.collect(i); ['loon', 'goose', 'n-owl', 'cone'].forEach((id, i) => assert.ok(h.put('prizes', i, id))); assert.ok(c.ready('board')); assert.equal(c.progress(G('shelf')), 4); h.clear('prizes', 0); assert.ok(c.ready('board'));
+  const t0 = s.s.tickets; assert.equal(c.collect('board').tickets, 15); assert.equal(c.collect('board'), null); assert.equal(s.s.tickets, t0 + 15); for (const i of ITEMS.keys()) s.collect(i); s.s.items['c-taste'] = 0; h.fill(DISPLAYS[2]); let last; for (const g of GOALS) { assert.ok(c.done(g.id), g.id); last = c.collect(g.id) ?? last; } assert.equal(last.trophy, 'c-taste'); assert.equal(s.count('c-taste'), 1); assert.equal(s.redeemPrice('c-taste'), null);
+  const b = new Challenges(new Store(m)); assert.equal(b.waiting.length, 0); assert.ok(b.done('board'));
+});
+test('a finished round keeps the best score, and doing it again pays a little', () => {
+  const s = new Store(mem()), c = new Challenges(s), d = ROUNDS[0], play = n => { const r = new Round(d); for (let i = 0; i < n; i++) r.play(); r.win('goose'); return c.finishRound(r); }; assert.deepEqual(play(4), { best: false, again: 0 }); assert.equal(s.s.tickets, 15); assert.equal(c.collect(d.id).tickets, d.reward); assert.deepEqual(play(5), { best: false, again: 3 }); assert.equal(c.get(d.id).best, 4); assert.equal(play(2).best, true); assert.equal(c.get(d.id).best, 2); assert.ok(c.get(d.id).paid); const lost = new Round(d); assert.equal(c.finishRound(lost), null);
 });
