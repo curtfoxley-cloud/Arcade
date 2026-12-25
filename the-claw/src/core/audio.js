@@ -32,5 +32,7 @@ export class Audio {
   squish() { this.hiss({ len: 0.16, f: 700, to: 260, q: 2.5, gain: 0.35 }); this.tone(190, { len: 0.16, to: 110, gain: 0.14, type: 'sine' }); }
   boing() { this.tone(150, { len: 0.2, to: 330, gain: 0.16, type: 'sine' }); }
   win(big) { const n = big ? [523, 659, 784, 1047, 1319, 1568] : [523, 659, 784, 1047]; n.forEach((f, i) => this.tone(f, { t: i * 0.09, len: 0.28, gain: 0.16 })); }
+  horn() { for (const [t, len] of [[0, 0.9], [1.05, 0.35], [1.5, 0.35]]) for (const f of [87, 110, 131]) this.tone(f, { t, len, gain: 0.13, type: 'sawtooth', to: f * 0.97 }); }
+  bell() { for (const [f, g] of [[440, 0.16], [886, 0.07], [1322, 0.04]]) this.tone(f, { len: 2.4, gain: g, type: 'sine' }); }
   miss() { this.tone(330, { len: 0.18, gain: 0.12 }); this.tone(247, { t: 0.16, len: 0.32, gain: 0.12 }); }
 }

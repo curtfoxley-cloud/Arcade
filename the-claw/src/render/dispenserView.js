@@ -34,6 +34,8 @@ export class DispenserView {
     this.lanterns = [-1, 1].map(s => { const G = new THREE.Group(); const b = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12).scale(1, 0.85, 1), new THREE.MeshStandardMaterial({ color: L.lantern, emissive: L.lantern, emissiveIntensity: 0.6 })); b.position.y = -0.55; G.add(b); add(0.2, 0.08, 0.2, gold, 0, -0.3, 0, G); add(0.2, 0.08, 0.2, gold, 0, -0.8, 0, G); G.position.set(s * (W / 2 + 0.12), topY + 0.1, f + 0.35); r.add(G); return G; });
     // Cabin logs up both sides of the base.
     if (L.logs) for (let i = 0; i < 9; i++) for (const x of [-1, 1]) { const q = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, D + 0.3, 14).rotateX(Math.PI / 2), i % 2 ? wood : plain('#9c6538')); q.position.set(x * (W / 2 + 0.06), 0.48 + i * 0.4, 0); q.castShadow = true; r.add(q); }
+    // Life rings on the front of the base.
+    if (L.rings) for (const x of [-1, 1]) { const G = new THREE.Group(), t = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.11, 10, 32), plain('#f6f2e6')); G.add(t); for (let i = 0; i < 4; i++) { const q = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.116, 10, 8, 0.5), plain('#ff6a2a')); q.rotation.z = i * Math.PI / 2 + 0.53; G.add(q); } G.position.set(x * 1.3, 2.0, f + 0.09); r.add(G); }
     this.mascot = meshFor(buildModel(ITEMS.get(L.mascot)), 1.25); this.mascot.position.set(0, topY + 1.68 - buildModel(ITEMS.get(L.mascot)).minY * 1.25, f - 0.45); r.add(this.mascot);
     const lamp = new THREE.PointLight('#ffd9a0', 22, 8, 1.8); lamp.position.set(0, T.y + T.h + 0.2, 1.6); r.add(lamp);
   }

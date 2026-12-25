@@ -7,6 +7,8 @@ const fresh = () => ({
   claw: { layouts: {}, inPlay: 0 },
   // Per station: a paid turn not used yet, and a capsule not opened yet.
   gasha: Object.fromEntries(STATIONS.map(s => [s.id, { credit: false, capsule: null }])),
+  // Per station with a build: the parts in place on the current model. Finished models are in `items`.
+  builds: Object.fromEntries(STATIONS.filter(s => s.build).map(s => [s.id, []])),
   settings: { volume: 0.7, rumble: true, quality: 'high' },
   stats: { plays: 0, wins: 0, capsules: 0 }, seenHelp: false,
 });
@@ -22,13 +24,14 @@ export class Store {
   }
   static migrate(d) {
     const f = fresh(); const s = { ...f, ...d };
-    for (const k of ['claw', 'gasha', 'settings', 'stats']) s[k] = { ...f[k], ...d[k] };
+    for (const k of ['claw', 'gasha', 'builds', 'settings', 'stats']) s[k] = { ...f[k], ...d[k] };
     // The first version had one machine and one layout.
     if (s.claw.layout) s.claw.layouts = { northstar: s.claw.layout, ...s.claw.layouts }; delete s.claw.layout;
     // Before there were several stations, the dumpling one was stored flat.
     if ('credit' in s.gasha) { s.gasha.dumpling = { credit: !!s.gasha.credit, capsule: s.gasha.capsule ?? null }; delete s.gasha.credit; delete s.gasha.capsule; }
     for (const g of Object.values(s.gasha)) if (g.capsule && !ITEMS.has(g.capsule.id)) g.capsule = null;
     s.items = Object.fromEntries(Object.entries(d.items ?? {}).filter(([id, n]) => ITEMS.has(id) && n > 0));
+    for (const t of STATIONS) if (t.build) { const p = s.builds[t.id]; s.builds[t.id] = Array.isArray(p) ? t.build.slots.map(q => q.id).filter(id => p.includes(id)) : []; }
     for (const k of ['tickets', 'tokens']) s[k] = Number.isFinite(s[k]) ? Math.max(0, Math.floor(s[k])) : f[k];
     return s;
   }
@@ -42,6 +45,11 @@ export class Store {
   topUp(need) { if (this.s.tickets >= need) return 0; const gift = need + 4 - this.s.tickets; this.s.tickets += gift; this.save(); return gift; }
   collect(id) { const isNew = !this.count(id); this.s.items[id] = this.count(id) + 1; this.save(); return isNew; }
   tradeDuplicate(id) { if (this.count(id) < 2) return 0; const n = RARITY[ITEMS.get(id).rarity].trade; this.s.items[id]--; this.s.tokens += n; this.save(); return n; }
-  redeemPrice(id) { const i = ITEMS.get(id); return i.source === 'claw' ? null : RARITY[i.rarity].redeem; }
+  redeemPrice(id) { const i = ITEMS.get(id); return i.source === 'claw' || i.built ? null : RARITY[i.rarity].redeem; }
   redeem(id) { const p = this.redeemPrice(id); if (p == null || this.count(id) || this.s.tokens < p) return false; this.s.tokens -= p; this.collect(id); return true; }
+  // Building a model out of parts.
+  building(station) { return station.build?.models.find(m => !this.count(m.id)) ?? null; }
+  needed(station) { return this.building(station) ? station.build.slots.map(q => q.id).filter(id => !this.s.builds[station.id].includes(id)) : []; }
+  // Puts a part in place. Returns the finished model when it was the last one.
+  addPart(station, slot) { if (!this.needed(station).includes(slot)) return null; const m = this.building(station), done = this.needed(station).length === 1; this.s.builds[station.id] = done ? [] : [...this.s.builds[station.id], slot]; if (done) this.collect(m.id); else this.save(); return done ? m.id : null; }
 }

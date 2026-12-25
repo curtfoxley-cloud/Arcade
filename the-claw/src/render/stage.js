@@ -20,9 +20,9 @@ export class Stage {
   clear() { this.holder.clear(); this.item = null; this.capsule = null; this.bits = []; this.scene.remove(...(this.loose ?? [])); this.loose = []; }
   #put(item) {
     const model = buildModel(item), soft = !!item.squish; this.item = item; this.softItem = soft; this.squish = new Squish(item.squish);
-    this.mesh = meshFor(model, 1, k => soft ? dented(k, this.u) : MAT[k]); this.fit = 1.45 / Math.max(model.size.x, model.size.y, model.size.z * 0.9); this.mesh.scale.setScalar(this.fit); this.mesh.position.set(-model.center.x * this.fit, -model.minY * this.fit, -model.center.z * this.fit); this.half = model.size.y * this.fit / 2; this.model = model;
+    this.mesh = meshFor(model, 1, k => soft ? dented(k, this.u) : MAT[k]); this.fit = soft ? 1.45 / Math.max(model.size.x, model.size.y, model.size.z * 0.9) : Math.min(1.9 / Math.max(model.size.x, model.size.z * 0.9), 1.45 / model.size.y); this.mesh.scale.setScalar(this.fit); this.mesh.position.set(-model.center.x * this.fit, -model.minY * this.fit, -model.center.z * this.fit); this.half = model.size.y * this.fit / 2; this.model = model;
     // Pivot sits on the plinth so squishing flattens onto it.
-    this.pivot = new THREE.Group(); this.pivot.add(this.mesh); this.pivot.position.y = -this.half; this.holder.add(this.pivot); this.age = 0; this.yaw = soft ? 0 : item.source === 'claw' ? -0.4 : -0.15; this.pitch = 0; this.vyaw = 0; this.grow = 1; this.u.uDepth.value = 0;
+    this.pivot = new THREE.Group(); this.pivot.add(this.mesh); this.pivot.position.y = -this.half; this.holder.add(this.pivot); this.age = 0; this.yaw = soft ? 0 : item.source === 'claw' ? -0.4 : -0.15; this.pitch = item.tilt ?? 0; this.vyaw = 0; this.grow = 1; this.u.uDepth.value = 0;
     this.rays.material.color.set(RARITY[item.rarity].color);
   }
   show(item, { hop = true } = {}) { this.clear(); this.#put(item); if (hop) { this.grow = 0.3; this.squish.kick(-5); } }

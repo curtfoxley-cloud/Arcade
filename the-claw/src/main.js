@@ -2,19 +2,19 @@ import * as THREE from 'three';
 import { Input } from './core/input.js';
 import { Audio } from './core/audio.js';
 import { Store } from './core/store.js';
-import { ITEMS, COLLECTIONS, MACHINES, STATIONS } from './data/catalog.js';
+import { ITEMS, COLLECTIONS, MACHINES, STATIONS, ARCADE, buildTab } from './data/catalog.js';
 import { RARITY, RARITY_ORDER } from './data/rarity.js';
 import { ready, ClawWorld, STEP } from './claw/world.js';
 import { ClawController } from './claw/controller.js';
 import { Dispenser } from './gasha/dispenser.js';
-import { draw } from './gasha/draw.js';
+import { draw, drawPart } from './gasha/draw.js';
 import { View } from './render/view.js';
 import { ClawView, FLOOR } from './render/clawView.js';
 import { DispenserView, CRANK } from './render/dispenserView.js';
 import { moveFocus } from './ui/nav.js';
 
 const $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z), pick = a => a[Math.floor(Math.random() * a.length)];
-const BAY = [0, 14], STALL = [7, 21], MID = 9.6; // Where the claw machines and gashapon stations stand.
+const spotX = id => ARCADE.indexOf(id) * 7, MID = spotX(ARCADE.at(-1)) / 2; // Where the claw machines and gashapon stations stand.
 const MISS = ['The claw returns empty. The goose saw everything.', 'So close. The claw has filed a report.', 'Nothing this time. The prizes are talking.', 'The claw needs a moment.', 'Management calls that a practice run.'];
 const WIN = ['A fine addition to the collection.', 'Cleared for display.', 'The empire expands.', 'Superior craftsmanship.'];
 
@@ -22,10 +22,10 @@ async function start() {
   await Promise.all([ready(), ...['40px Shrikhand', '700 20px Rubik'].map(f => document.fonts.load(f).catch(() => {}))]);
   let storage = null; try { storage = window.localStorage; } catch { /* private mode */ }
   const store = new Store(storage), input = new Input(), audio = new Audio(), view = new View($('gl')), stage = view.stage;
-  const bays = MACHINES.map((def, i) => { const cw = new ClawWorld(def), view = new ClawView(cw); view.root.position.x = BAY[i]; return { def, cw, ctl: new ClawController(cw), view, x: BAY[i] }; });
+  const bays = MACHINES.map(def => { const cw = new ClawWorld(def), view = new ClawView(cw); const x = view.root.position.x = spotX(def.id); return { def, cw, ctl: new ClawController(cw), view, x }; });
   // The machine being played. use() switches it.
   let def, cw, ctl, bay; const use = b => { bay = b; ({ def, cw, ctl } = b); };
-  const stalls = STATIONS.map((station, i) => { const disp = new Dispenser(station), view = new DispenserView(disp); view.root.position.x = STALL[i]; return { station, disp, view, x: STALL[i] }; });
+  const stalls = STATIONS.map(station => { const disp = new Dispenser(station), view = new DispenserView(disp); const x = view.root.position.x = spotX(station.id); return { station, disp, view, x }; });
   let station, disp, stall; const useStall = q => { stall = q; ({ station, disp } = q); }; useStall(stalls[0]);
   const held = () => store.s.gasha[station.id];
   view.scene.add(...bays.map(b => b.view.root), ...stalls.map(q => q.view.root));
@@ -53,6 +53,13 @@ async function start() {
   const btn = (label, fn, cls = '') => { const b = document.createElement('button'); b.textContent = label; b.className = cls; b.onclick = () => { audio.press(); fn(); }; return b; };
   const setTag = (el, item) => { el.textContent = RARITY[item.rarity].name; el.style.color = RARITY[item.rarity].color; };
   const root = $('ui');
+  // One card on the home screen for each machine, in floor order.
+  $('spots').replaceChildren(...ARCADE.map(id => { const m = [...MACHINES, ...STATIONS].find(q => q.id === id), b = document.createElement('button'), t = document.createElement('b'), u = document.createElement('span'); b.className = 'big'; b.dataset.go = id; b.style.setProperty('--a', m.card[0]); b.style.setProperty('--b2', m.card[1]); t.textContent = m.short; u.textContent = `${m.kind ?? 'Gashapon'}, ${m.cost} ticket${m.cost > 1 ? 's' : ''}`; b.append(t, u); return b; }));
+
+  // A model under construction, one loose part of it, and the harbor with every finished ship in it.
+  const partial = (st, m) => { const have = store.s.builds[st.id]; return { ...ITEMS.get(m.id), id: [m.id, ...have].join('+'), opts: { ...m.opts, have } }; };
+  const loosePart = (m, slot) => ({ id: `${m.id}:${slot.id}`, name: slot.name, text: slot.text, model: m.model, opts: { ...m.opts, only: slot.id }, rarity: 'uncommon' });
+  const harborOf = st => { const got = st.build.models.filter(m => store.count(m.id)); return { id: 'harbor:' + got.map(m => m.id), model: 'harbor', opts: { ships: got.map(m => m.opts) }, rarity: 'legendary', tilt: 0.3, n: got.length }; };
 
   function go(name, arg) {
     const from = mode; mode?.exit?.(); $('toast').classList.remove('on'); if (mode) $(mode.id).classList.remove('on'); mode = MODES[name]; $(mode.id).classList.add('on'); root.classList.toggle('nav', input.device !== 'touch'); document.activeElement?.blur?.(); mode.enter?.(arg, from?.name); if (mode.menu && input.device !== 'touch' && !$(mode.id).contains(document.activeElement)) (name === 'collection' ? $('grid').querySelector('.sel')?.focus() : moveFocus($(mode.id), 'down'));
@@ -69,7 +76,7 @@ async function start() {
 
   // ---- Modes ----
   const home = { name: 'home', id: 'home', menu: true, world: true, focus: 'claw',
-    enter() { this.frame(); }, frame() { const x = { iceshack: 0.5, northwoods: 1, gasha: -0.5, claw: -1 }[document.activeElement?.dataset?.go] ?? 0; view.aim(V(MID + x * 2.5, 7.2, 31), V(MID + x * 0.8, 5.7, 0), { width: innerWidth < innerHeight ? 27 : 31 }); view.lightOn(MID, 0, true); },
+    enter() { this.frame(); }, frame() { const at = Math.max(0, ARCADE.indexOf(document.activeElement?.dataset?.go) + 1); const lean = at ? (at - 1) / (ARCADE.length - 1) * 2 - 1 : 0; view.aim(V(MID + lean * 2.5, 7.2, 31), V(MID + lean * 0.8, 5.7, 0), { width: innerWidth < innerHeight ? 34 : 38 }); view.lightOn(MID, 0, true); },
     update() { this.frame(); for (const q of stalls) q.disp.update(1 / 60); }, action(a) { if (a === 'menu') go('settings'); } };
 
   const claw = { name: 'claw', id: 'claw', world: true, acc: 0, yaw: 0, goal: 0, result: [], pitch: 0,
@@ -108,17 +115,18 @@ async function start() {
   for (const b of bays) b.ctl.onState = s => { claw.hints(); if (s === 'close') { audio.clunk(0.7); input.rumble(60, 0.5); } if (s === 'release') audio.clunk(0.5); };
 
   const gasha = { name: 'gasha', id: 'gasha', world: true, auto: false, clicks: 0,
-    enter() { this.auto = false; const rows = RARITY_ORDER.map(r => `<tr><td><span class="dot" style="background:${RARITY[r].color}"></span>${RARITY[r].name}</td><td>${station.odds[r]}%</td></tr>`).join(''); const n = station.items.filter(i => store.count(i.id)).length; $('odds').innerHTML = `<b>What's inside</b><table>${rows}</table>${n} of ${station.items.length} found`; this.hints(); },
+    enter() { this.auto = false; const rows = RARITY_ORDER.map(r => `<tr><td><span class="dot" style="background:${RARITY[r].color}"></span>${RARITY[r].name}</td><td>${station.odds[r]}%</td></tr>`).join(''); const n = station.items.filter(i => store.count(i.id)).length; $('odds').innerHTML = `<b>What's inside</b><table>${rows}</table>${n} of ${station.items.length} found${station.build && store.building(station) ? `<br>${station.build.odds}% also hold a ${station.build.thing} part you need` : ''}`; const y = $('yardBtn'); y.hidden = !station.build; y.textContent = station.build?.name ?? ''; this.hints(); },
     exit() { this.auto = false; this.drag = null; },
     get phase() { return held().capsule ? (disp.landed ? 'open' : 'falling') : disp.unlocked ? 'crank' : 'pay'; },
-    hints() { const p = this.phase, b = $('gashaBtn'); b.textContent = { pay: `Insert ${station.cost} tickets`, crank: 'Hold to turn', falling: 'Here it comes', open: 'Open capsule' }[p]; b.disabled = p === 'falling'; const h = $('gashaHint'); h.classList.toggle('keep', p === 'crank'); if (p === 'crank' && input.device === 'touch') h.textContent = 'Drag the crank around, or hold the button'; else hint(h, [['confirm', { pay: 'Insert tickets', crank: 'Hold to turn the crank', falling: 'Wait for it', open: 'Open capsule' }[p]], ['x', 'Catalogue'], ['back', 'Leave']]); },
+    hints() { const p = this.phase, b = $('gashaBtn'); b.textContent = { pay: `Insert ${station.cost} tickets`, crank: 'Hold to turn', falling: 'Here it comes', open: 'Open capsule' }[p]; b.disabled = p === 'falling'; const h = $('gashaHint'); h.classList.toggle('keep', p === 'crank'); if (p === 'crank' && input.device === 'touch') h.textContent = 'Drag the crank around, or hold the button'; else hint(h, [['confirm', { pay: 'Insert tickets', crank: 'Hold to turn the crank', falling: 'Wait for it', open: 'Open capsule' }[p]], ['x', 'Catalogue'], ...(station.build ? [['y', station.build.name]] : []), ['back', 'Leave']]); },
     action(a) {
+      if (a === 'y') { if (station.build) go('collection', { tab: buildTab(station) }); return; }
       if (a === 'confirm') { const p = this.phase; if (p === 'pay') this.pay(); else if (p === 'open') this.open(); } else if (a === 'back') go('home'); else if (a === 'x') go('collection', { tab: station.id }); else if (a === 'menu') go('settings');
     },
     pay() { if (!store.spend(station.cost)) { toast(`You need ${station.cost} tickets. The claw machines pay out for every win.`, 3400); audio.miss(); return; } store.update(s => { s.gasha[station.id].credit = true; }); disp.unlocked = true; this.hold = true; audio.coin(); this.hints(); },
     turn(rad) { const n = Math.floor(disp.angle / 0.35); const done = disp.turn(rad); if (Math.floor(disp.angle / 0.35) !== n) { audio.ratchet(); input.rumble(12, 0.25); }
-      if (done) { const item = draw(station); store.update(s => { s.gasha[station.id].credit = false; s.gasha[station.id].capsule = { id: item.id, color: disp.out.color }; s.stats.capsules++; }); audio.clunk(1); input.rumble(80, 0.7); this.hints(); } },
-    open() { const c = held().capsule; disp.take(); go('reveal', { capsule: { item: ITEMS.get(c.id), color: c.color }, back: 'gasha' }); },
+      if (done) { const item = draw(station), part = drawPart(station, store.needed(station)); store.update(s => { s.gasha[station.id].credit = false; s.gasha[station.id].capsule = { id: item.id, color: disp.out.color, part }; s.stats.capsules++; }); audio.clunk(1); input.rumble(80, 0.7); this.hints(); } },
+    open() { const c = held().capsule; disp.take(); go('reveal', { capsule: { item: ITEMS.get(c.id), color: c.color, part: c.part }, back: 'gasha' }); },
     update(dt) {
       if (this.phase === 'crank') { const down = input.held('confirm'); if (!down && !this.auto) this.hold = false; if ((down && !this.hold) || this.auto) this.turn(dt * 4.6);
         const s = input.stick; if (Math.hypot(s.x, s.y) > 0.6) { const a = Math.atan2(s.y, s.x); if (this.sa != null) { const d = Math.atan2(Math.sin(a - this.sa), Math.cos(a - this.sa)); if (d > 0) this.turn(d); } this.sa = a; } else this.sa = null; }
@@ -136,12 +144,18 @@ async function start() {
     slot() { stage.layout($('reveal').querySelector('.slot').getBoundingClientRect(), innerWidth, innerHeight); },
     hints() { const t = input.device === 'touch', k = keyName.confirm[input.device === 'pad' ? 0 : 1]; $('rvHint').textContent = this.cap ? (t ? 'Drag across the capsule to twist it.' : `Hold ${k}, or drag, to twist it.`) : !this.cur?.squish ? (t ? 'Drag to turn it.' : 'Drag, or use the right stick or Q and E, to turn it.') : (t ? 'Press it. Go on.' : `Click it, or hold ${keyName.y[input.device === 'pad' ? 0 : 1]}, to squish.`); },
     next() { const q = this.queue.shift(); stage.show(q.item); this.present(q); },
-    present({ item, isNew, gain }) {
-      this.cur = item; setTag($('rvTag'), item); if (isNew) $('rvTag').textContent += ', new'; $('rvName').textContent = item.name; $('rvText').textContent = item.text; $('rvGain').textContent = gain ?? ''; audio.win(RARITY_ORDER.indexOf(item.rarity) > 1); input.rumble(150, 0.6);
-      const b = []; if (this.back === 'gasha') b.push(btn('Another capsule', () => { go('gasha'); if (gasha.phase === 'pay') gasha.pay(); }), btn('Done', () => go('gasha'), 'go')); else b.push(btn(this.queue.length ? 'Next prize' : pick(['Keep it', 'Obviously mine', 'Onward']), () => this.queue.length ? this.next() : go('claw'), 'go'));
+    present({ item, isNew, gain, tag, sound }) {
+      this.cur = item; setTag($('rvTag'), item); if (isNew) $('rvTag').textContent += ', new'; if (tag) $('rvTag').textContent = tag; $('rvName').textContent = item.name; $('rvText').textContent = item.text; $('rvGain').textContent = gain ?? ''; if (sound) audio[sound](); else if (item.quiet) audio.bell(); else audio.win(RARITY_ORDER.indexOf(item.rarity) > 1); input.rumble(150, 0.6);
+      const b = []; if (this.back === 'gasha' && this.queue.length) b.push(btn('There is more in here', () => this.next(), 'go')); else if (this.back === 'gasha') b.push(btn('Another capsule', () => { go('gasha'); if (gasha.phase === 'pay') gasha.pay(); }), btn('Done', () => go('gasha'), 'go')); else b.push(btn(this.queue.length ? 'Next prize' : pick(['Keep it', 'Obviously mine', 'Onward']), () => this.queue.length ? this.next() : go('claw'), 'go'));
       $('rvBtns').replaceChildren(...b); this.menu = true; this.hints(); if (input.device !== 'touch') b.at(-1).focus();
     },
-    pop() { const { item } = this.cap; this.cap = null; const isNew = store.collect(item.id); store.update(s => { s.gasha[station.id].capsule = null; }); stage.pop(); audio.pop(); audio.boing(); this.present({ item, isNew, gain: isNew ? '' : `You have ${store.count(item.id)}. Trade extras for tokens in your collection.` }); },
+    pop() { const { item, part } = this.cap; this.cap = null; const isNew = store.collect(item.id); store.update(s => { s.gasha[station.id].capsule = null; }); this.addPart(part); stage.pop(); audio.pop(); audio.boing(); this.present({ item, isNew, gain: isNew ? '' : `You have ${store.count(item.id)}. Trade extras for tokens in your collection.` }); },
+    // Everything is saved the moment the capsule opens. The queue only shows it.
+    addPart(id) {
+      const m = store.building(station), slot = station.build?.slots.find(q => q.id === id); if (!m || !slot || !store.needed(station).includes(id)) return; const n = station.build.slots.length, done = store.addPart(station, id), left = store.needed(station).length;
+      this.queue.push({ item: loosePart(m, slot), tag: `${station.build.thing[0].toUpperCase()}${station.build.thing.slice(1)} part`, sound: 'coin', gain: done ? `That is all ${n} parts.` : `${n - left} of ${n} parts for the ${m.name}` });
+      if (done) this.queue.push({ item: ITEMS.get(done), tag: `Finished ${station.build.thing}`, sound: 'horn', gain: `Now in the ${station.build.name}` });
+    },
     action(a) { if (a === 'back' && !this.cap) { if (this.queue.length) this.next(); else go(this.back); } },
     twist(n) { const p = Math.floor(this.path * 9); this.path += n; if (Math.floor(this.path * 9) !== p) { audio.ratchet(); input.rumble(10, 0.2); } stage.setTwist(Math.min(1, this.path)); if (this.path >= 1) this.pop(); },
     update(dt) { this.slot(); if (this.cap) { const h = input.held('confirm'); if (!h) this.waitUp = false; else if (!this.waitUp) this.twist(dt * 1.1); } else squishKeys(); stage.update(dt, time, turnAxis()); },
@@ -153,15 +167,23 @@ async function start() {
 
   const collection = { name: 'collection', id: 'collection', menu: true, stage: true, tab: MACHINES[0].id,
     enter(arg, from) { if (from !== 'collection') this.back = from; if (arg?.tab) this.tab = arg.tab; this.sel = null; this.tabs(); this.fill(); this.select(this.list().find(id => store.count(id)) ?? this.list()[0], true); },
-    exit() { stage.clear(); }, list() { return COLLECTIONS.find(c => c.id === this.tab).items; },
-    tabs() { $('tabs').replaceChildren(...COLLECTIONS.map(c => { const b = btn(`${c.name} ${c.items.filter(i => store.count(i)).length}/${c.items.length}`, () => { this.tab = c.id; this.tabs(); this.fill(); this.select(this.list().find(id => store.count(id)) ?? this.list()[0], true); if (input.device !== 'touch') $('tabs').querySelector('.sel').focus(); }); b.classList.toggle('sel', c.id === this.tab); return b; })); },
-    fill() { $('grid').replaceChildren(...this.list().map(id => { const item = ITEMS.get(id), n = store.count(id), b = document.createElement('button'), im = new Image(); b.className = 'cell' + (n ? '' : ' no'); b.dataset.id = id; b.style.setProperty('--c', RARITY[item.rarity].color); im.src = view.thumb(item); im.alt = ''; b.append(im); b.setAttribute('aria-label', n ? `${item.name}, you have ${n}` : `Not found yet, ${RARITY[item.rarity].name}`); if (n > 1) { const u = document.createElement('u'); u.textContent = '×' + n; b.append(u); } b.onclick = () => { audio.ui(); this.select(id); }; b.onfocus = () => { if (input.device !== 'touch') this.select(id); }; return b; })); },
+    exit() { stage.clear(); }, get col() { return COLLECTIONS.find(c => c.id === this.tab); }, list() { return this.col.items; },
+    tabs() { $('tabs').replaceChildren(...COLLECTIONS.map(c => { const b = btn(`${c.name} ${c.items.filter(i => store.count(i)).length}/${c.items.length}`, () => { this.tab = c.id; this.tabs(); this.fill(); this.select(this.list().find(id => store.count(id)) ?? this.list()[0], true); if (input.device !== 'touch') $('tabs').querySelector('.sel').focus(); }); b.classList.toggle('sel', c.id === this.tab); return b; })); $('tabs').querySelector('.sel').scrollIntoView({ inline: 'center', block: 'nearest' }); },
+    fill() { $('grid').replaceChildren(...this.list().map(id => { const st = this.col.station, now = st && store.building(st)?.id === id, item = now ? partial(st, ITEMS.get(id)) : ITEMS.get(id), n = store.count(id), b = document.createElement('button'), im = new Image(); b.className = 'cell' + (n || now ? '' : ' no'); b.dataset.id = id; b.style.setProperty('--c', RARITY[item.rarity].color); im.src = view.thumb(item); im.alt = ''; b.append(im); b.setAttribute('aria-label', n ? `${item.name}, you have ${n}` : `Not found yet, ${RARITY[item.rarity].name}`); if (n > 1) { const u = document.createElement('u'); u.textContent = '×' + n; b.append(u); } b.onclick = () => { audio.ui(); this.select(id); }; b.onfocus = () => { if (input.device !== 'touch') this.select(id); }; return b; })); if (this.col.station) this.harbor(this.col.station); },
     select(id, force) {
-      if (id === this.sel && !force) return; this.sel = id; const item = ITEMS.get(id), n = store.count(id), claimed = n > 0; for (const c of $('grid').children) c.classList.toggle('sel', c.dataset.id === id); setTag($('cdTag'), item); const row = [];
+      if (id === this.sel && !force) return; this.sel = id; const item = ITEMS.get(id), n = store.count(id), claimed = n > 0, st = this.col.station; for (const c of $('grid').children) c.classList.toggle('sel', c.dataset.id === id); setTag($('cdTag'), item); const row = []; if (st) { this.build(st, item, n); return; }
       if (claimed) { stage.show(item, { hop: true }); $('cdName').textContent = item.name; $('cdText').textContent = item.text; if (n > 1) { const t = RARITY[item.rarity].trade; row.push(btn(`Trade an extra for ${t} token${t > 1 ? 's' : ''}`, () => { store.tradeDuplicate(id); audio.coin(); this.refresh(id); })); } }
       else { stage.clear(); $('cdName').textContent = 'Not found yet'; const p = store.redeemPrice(id); if (p == null) $('cdText').textContent = `It is somewhere in ${COLLECTIONS.find(c => c.id === this.tab).machine}.`; else { $('cdText').textContent = `Find it in a capsule, or claim it for ${p} tokens.`; const b = btn(`Claim for ${p} tokens`, () => { if (store.redeem(id)) { audio.win(true); this.refresh(id); } }, 'go'); b.disabled = store.s.tokens < p; row.push(b); } }
       $('cdBtns').replaceChildren(...row);
     },
+    // The build tab: finished models, the one in progress, and the ones still on paper.
+    build(st, item, n) {
+      const { thing, slots, models, odds } = st.build, now = store.building(st), have = store.s.builds[st.id]; $('cdTag').textContent = n ? `Finished ${thing}` : now.id === item.id ? 'Under construction' : 'On paper'; $('cdName').textContent = item.name; stage.show(n ? item : now.id === item.id ? partial(st, item) : { ...item, id: item.id + '+', opts: { ...item.opts, have: [] } }, { hop: true });
+      if (n) $('cdText').textContent = item.text; else if (now.id !== item.id) $('cdText').textContent = `Work starts after the ${models[models.findIndex(m => m.id === item.id) - 1].name}.`;
+      else { const p = document.createElement('div'); p.className = 'parts'; p.append(...slots.map(q => { const s = document.createElement('span'), got = have.includes(q.id); s.textContent = got ? `✓ ${q.name}` : q.name; s.classList.toggle('has', got); return s; })); $('cdText').replaceChildren(`${odds}% of capsules also hold a part you still need.`, p); }
+      $('cdBtns').replaceChildren();
+    },
+    harbor(st) { const { models } = st.build, h = harborOf(st), b = btn('See the harbor', () => { this.sel = null; for (const c of $('grid').children) c.classList.remove('sel'); $('cdTag').style.color = RARITY.legendary.color; stage.show(h, { hop: true }); $('cdTag').textContent = `${h.n} of ${models.length} in port`; $('cdName').textContent = 'Your harbor'; $('cdText').textContent = h.n < models.length ? 'Room for more. The dock crew is hopeful.' : 'A full fleet. The dock crew is out of rope.'; }, 'wide go'); b.disabled = !h.n; $('grid').append(b); },
     refresh(id) { this.tabs(); this.fill(); this.select(id, true); if (input.device !== 'touch') $('grid').querySelector(`[data-id="${id}"]`)?.focus(); },
     action(a) { if (a === 'back') go(this.back ?? 'home', undefined); }, update(dt) { stage.layout($('collection').querySelector('.slot').getBoundingClientRect(), innerWidth, innerHeight); if (stage.item) squishKeys(); stage.update(dt, time, turnAxis()); },
     down: grabItem, move: e => stage.move(e.clientX, e.clientY), up: dropItem,
@@ -179,7 +201,7 @@ async function start() {
   const MODES = { home, claw, gasha, reveal, collection, settings };
 
   // ---- Pointer wiring ----
-  for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => { audio.press(); const t = b.dataset.go; if (t === 'iceshack') { use(bays[1]); go('claw'); } else if (t === 'northwoods') { useStall(stalls[1]); go('gasha'); } else { if (t === 'claw') use(bays[0]); if (t === 'gasha') useStall(stalls[0]); go(t, t === 'collection' ? {} : undefined); } };
+  for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => { audio.press(); const t = b.dataset.go; const m = bays.find(q => q.def.id === t), g = stalls.find(q => q.station.id === t); if (m) { use(m); go('claw'); } else if (g) { useStall(g); go('gasha'); } else go(t, t === 'collection' ? {} : undefined); };
   // Browsers skip `click` for a second finger, and a thumb is often still on the joystick.
   // So these buttons listen to pointer events, and to click only when no pointer made it (detail 0).
   // The browser's own click then lands on whatever the next screen has there, so it is swallowed.

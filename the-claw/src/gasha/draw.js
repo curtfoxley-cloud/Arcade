@@ -5,3 +5,9 @@ export function draw(station, rand = Math.random) {
   const list = station.items.filter(i => i.rarity === rarity);
   return list[Math.floor(rand() * list.length)];
 }
+// Some capsules also hold a part for the model being built. It is always a part that is still missing.
+// This roll is separate, so it never changes the odds above.
+export function drawPart(station, needed, rand = Math.random) {
+  if (!station.build || !needed.length || rand() * 100 >= station.build.odds) return null;
+  return needed[Math.floor(rand() * needed.length)];
+}

@@ -4,6 +4,7 @@ const std = o => new THREE.MeshStandardMaterial({ vertexColors: true, roughness:
 export const MAT = {
   matte: std(), satin: std({ roughness: 0.35, metalness: 0.25 }), metal: std({ roughness: 0.22, metalness: 0.9 }), flat: std({ flatShading: true, roughness: 0.85 }),
   mirror: std({ flatShading: true, roughness: 0.08, metalness: 1 }), double: std({ side: THREE.DoubleSide }), glow: std({ roughness: 0.3, emissive: 0xffffff, emissiveIntensity: 0.25 }),
+  brass: std({ roughness: 0.25, metalness: 0.85, side: THREE.DoubleSide }), blueprint: std({ transparent: true, opacity: 0.22, depthWrite: false, emissive: 0x3f8fc0, emissiveIntensity: 0.35 }),
   soft: std({ roughness: 0.55 }), clear: std({ roughness: 0.15, transparent: true, opacity: 0.6 }),
 };
 export const plain = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...o });
@@ -20,7 +21,7 @@ export function dented(kind, u) {
 }
 export function meshFor(model, scale = 1, make = k => MAT[k]) {
   const g = new THREE.Group();
-  for (const { m, geo } of model.meshes) { const q = new THREE.Mesh(geo, make(m)); q.castShadow = m !== 'clear'; q.receiveShadow = true; g.add(q); }
+  for (const { m, geo } of model.meshes) { const q = new THREE.Mesh(geo, make(m)); q.castShadow = !MAT[m].transparent; q.receiveShadow = true; g.add(q); }
   g.scale.setScalar(scale); return g;
 }
 export function canvasTex(w, h, paint, repeat) {

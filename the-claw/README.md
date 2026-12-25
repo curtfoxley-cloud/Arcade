@@ -1,6 +1,6 @@
 # The Claw
 
-An offline arcade collection game. Win prizes from two claw machines with real physics, spend tickets at two gashapon stations, and squish the dumplings you find.
+An offline arcade collection game. Win prizes from two claw machines with real physics, spend tickets at three gashapon stations, squish the dumplings, and build ships from the parts you find.
 
 ## Play
 
@@ -19,7 +19,7 @@ An offline arcade collection game. Win prizes from two claw machines with real p
 
 ## How it is built
 
-- `src/data/` holds the content: machines, stations, prizes, odds, rarity. Add a machine or station here.
+- `src/data/` holds the content: machines, stations, prizes, odds, rarity. Add a machine or station here, then give it a spot in `ARCADE` in `catalog.js`. A station with a `build` also hands out parts for models.
 - `src/claw/` is the claw. `world.js` is the physics. `controller.js` is the sequence.
 - `src/gasha/` is the capsule tank, the draw, and the squish spring.
 - `src/render/` draws everything. `models.js` builds each prize from simple solids. The colliders come from the same solids.

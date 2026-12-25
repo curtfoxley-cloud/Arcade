@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { ready, ClawWorld } from '../src/claw/world.js'; import { ClawController } from '../src/claw/controller.js';
 import { MACHINES, STATIONS, ITEMS } from '../src/data/catalog.js'; import { RARITY } from '../src/data/rarity.js'; import { MODELS } from '../src/render/models.js';
-import { draw } from '../src/gasha/draw.js'; import { Dispenser } from '../src/gasha/dispenser.js'; import { Store } from '../src/core/store.js'; import { fill, attempt, rng } from './bot.mjs';
+import { draw, drawPart } from '../src/gasha/draw.js'; import { Dispenser } from '../src/gasha/dispenser.js'; import { Store } from '../src/core/store.js'; import { fill, attempt, rng } from './bot.mjs';
 await ready();
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), m }; };
 const D = MACHINES[0];
@@ -50,3 +50,23 @@ test('duplicates trade for tokens and tokens buy a missing capsule item', () => 
 });
 test('nobody gets stuck without tickets', () => { const s = new Store(mem()); s.spend(15); assert.ok(s.topUp(1) > 0); assert.ok(s.spend(1)); });
 test('catalogue entries are complete', () => { for (const i of ITEMS.values()) { assert.ok(MODELS[i.model] && RARITY[i.rarity] && i.text && i.name, i.id); if (i.source === 'claw') assert.ok(i.mass > 0 && i.friction > 0); else if (i.source === 'dumpling') assert.ok(i.squish, i.id); } });
+
+test('ship parts follow the odds on the machine and are always parts you need', () => {
+  for (const st of STATIONS.filter(s => s.build)) {
+    const r = rng(3), all = st.build.slots.map(q => q.id), need = all.slice(1, 3), n = 40000; let got = 0; for (let i = 0; i < n; i++) { const p = drawPart(st, need, r); if (p) { got++; assert.ok(need.includes(p)); } }
+    assert.ok(Math.abs(got / n * 100 - st.build.odds) < 1); assert.equal(drawPart(st, [], () => 0), null);
+  }
+  assert.equal(drawPart(STATIONS[0], ['hull'], () => 0), null);
+});
+test('five parts finish a ship, the ships come in order, and a full fleet needs nothing', () => {
+  const m = mem(), st = STATIONS.find(s => s.id === 'greatlakes'), s = new Store(m), slots = st.build.slots.map(q => q.id);
+  for (const ship of st.build.models) {
+    assert.equal(s.building(st).id, ship.id); assert.equal(s.addPart(st, slots[0]), null); assert.equal(s.addPart(st, slots[0]), null); assert.deepEqual(new Store(m).needed(st), slots.slice(1));
+    const out = slots.slice(1).map(q => s.addPart(st, q)); assert.deepEqual(out, [null, null, null, ship.id]); assert.equal(s.count(ship.id), 1); assert.equal(s.redeem(ship.id), false);
+  }
+  assert.equal(s.building(st), null); assert.deepEqual(s.needed(st), []); assert.equal(s.addPart(st, 'hull'), null); assert.equal(new Store(m).building(st), null);
+});
+test('a save from before the Shipyard loads, and bad part lists are cleaned', () => {
+  const s = mem(); s.setItem('the-claw.save', JSON.stringify({ v: 1, tickets: 7, items: { 'n-moose': 1 }, gasha: { northwoods: { credit: true, capsule: null } } })); const a = new Store(s); assert.deepEqual(a.s.builds.greatlakes, []); assert.equal(a.s.gasha.northwoods.credit, true); assert.deepEqual(a.s.gasha.greatlakes, { credit: false, capsule: null }); assert.equal(a.count('n-moose'), 1);
+  s.setItem('the-claw.save', JSON.stringify({ v: 1, builds: { greatlakes: ['hull', 'sail', 'hull'] } })); assert.deepEqual(new Store(s).s.builds.greatlakes, ['hull']);
+});
