@@ -12,7 +12,8 @@ export function part(geo, color, { p, r, s, hit = false, m = 'matte', paint } = 
   if (p) geo.translate(...p);
   return { geo, color, hit, m };
 }
-export const ball = (r, c, o) => part(new THREE.SphereGeometry(r, 18, 13), c, o);
+// Small decorations need fewer triangles. Colliders keep full detail, so this never touches the physics.
+export const ball = (r, c, o) => { const [w, h] = o?.hit || r >= 0.13 ? [18, 13] : r < 0.06 ? [8, 6] : [12, 8]; return part(new THREE.SphereGeometry(r, w, h), c, o); };
 export const box = (w, h, d, c, o) => part(new THREE.BoxGeometry(w, h, d), c, o);
 export const cyl = (rt, rb, h, c, o, seg = 18) => part(new THREE.CylinderGeometry(rt, rb, h, seg), c, o);
 export const ring = (r, t, c, o, arc = Math.PI * 2) => part(new THREE.TorusGeometry(r, t, 8, 26, arc), c, o);

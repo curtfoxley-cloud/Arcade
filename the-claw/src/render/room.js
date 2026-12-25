@@ -1,6 +1,7 @@
 // The arcade itself: carpet, wall, and a back row of old cabinets.
 import * as THREE from 'three';
 import { plain, canvasTex, fitText } from './materials.js';
+import { fuse } from './fuse.js';
 const box = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); return m; };
 
 export function buildRoom() {
@@ -33,5 +34,5 @@ export function buildRoom() {
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.7), new THREE.MeshBasicMaterial({ map: canvasTex(128, 92, (c, w, h) => { c.fillStyle = '#1b2430'; c.fillRect(0, 0, w, h); c.fillStyle = color; c.textAlign = 'center'; c.font = '700 17px Rubik'; c.fillText('OUT OF', w / 2, 42); c.fillText('ORDER', w / 2, 62); }) })); scr.position.set(0, 4.85, 0.61); k.add(scr);
     k.position.set(x, 0, -6.6); g.add(k);
   });
-  return g;
+  return fuse(g);
 }

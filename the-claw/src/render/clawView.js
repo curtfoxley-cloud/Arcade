@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildModel } from './models.js';
 import { meshFor, plain, canvasTex, fitText } from './materials.js';
+import { fuse, live } from './fuse.js';
 import { ITEMS } from '../data/catalog.js';
 import { FINGER, HUB } from '../claw/world.js';
 export const FLOOR = 3.7;
@@ -29,7 +30,7 @@ const BACKDROPS = {
 export class ClawView {
   constructor(cw) {
     this.cw = cw; this.root = new THREE.Group(); this.inner = new THREE.Group(); this.inner.position.y = FLOOR; this.root.add(this.inner); this.meshes = new Map();
-    this.#cabinet(); this.#crane();
+    live(this.inner); this.#cabinet(); live(this.stick); live(this.button); fuse(this.root); fuse(this.inner); fuse(this.stick); this.#crane();
   }
   #cabinet() {
     const { width: w, depth: d, height: h, name, chute, theme: T } = this.cw.def, r = this.root, shell = plain(T.shell, { roughness: 0.45 }), cream = plain('#fff0cf'), tomato = plain('#e4473a', { roughness: 0.4 }), trim = plain(T.trim, { roughness: 0.4 }), post = plain(T.post, { roughness: 0.5 }), dark = plain('#2a1420');
@@ -65,7 +66,7 @@ export class ClawView {
     const sm = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.4, 1.3), new THREE.MeshBasicMaterial({ map: sign })); sm.position.set(0, FLOOR + h + 1.0, zF - 0.09); r.add(sm);
     this.bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 8, 6), new THREE.MeshBasicMaterial(), 26); const o = new THREE.Object3D();
     for (let i = 0; i < 26; i++) { o.position.set(-W / 2 + 0.2 + (i % 13) * (W - 0.4) / 12, FLOOR + h + (i < 13 ? 0.27 : 1.73), zF - 0.02); o.updateMatrix(); this.bulbs.setMatrixAt(i, o.matrix); this.bulbs.setColorAt(i, new THREE.Color('#ffd98a')); } r.add(this.bulbs);
-    const lamp = new THREE.PointLight(T.lamp, 55, 14, 1.8); lamp.position.set(0, h - 0.4, d / 2 - 0.4); this.inner.add(lamp);
+    this.lamp = { color: T.lamp, power: 55, reach: 14, x: 0, y: FLOOR + h - 0.4, z: d / 2 - 0.4 };
   }
   // A snowy shack roof, a stovepipe, icicles, and holes drilled in the ice.
   #snow(W, D, h, zF) {

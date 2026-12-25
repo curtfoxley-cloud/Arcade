@@ -1,16 +1,38 @@
-// A capsule that looks like a dumpling wrapper: a colored cup and a pleated, steamy lid.
+// Capsules: a colored cup, and a lid that fits the station. Styles: 'wrapper', 'acorn', 'float'.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { plain } from './materials.js';
-const R = 0.3;
-const lid = (() => { const g = new THREE.SphereGeometry(R, 40, 12, 0, Math.PI * 2, 0, Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), t = Math.min(1, y / R * 1.6), a = Math.atan2(z, x), k = 1 - t * 0.13 * (0.5 + 0.5 * Math.cos((a + y * 3) * 10)); p.setXYZ(i, x * k, y * (y > R * 0.97 ? 1.09 : 1), z * k); } g.computeVertexNormals(); return g; })();
-const cup = new THREE.SphereGeometry(R, 24, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), band = new THREE.TorusGeometry(R, 0.022, 8, 30).rotateX(Math.PI / 2);
-const lidMat = plain('#fbe6c4', { roughness: 0.4, side: THREE.DoubleSide }), mats = new Map();
-// The acorn: a bumpy brown cap with a stem.
-const cap = (() => { const g = new THREE.SphereGeometry(R * 1.07, 44, 16, 0, Math.PI * 2, 0, Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.035 * Math.cos(Math.atan2(z, x) * 14 + y * 22) * Math.cos(y * 40); p.setXYZ(i, x * k, y * 0.86, z * k); } g.computeVertexNormals(); return g; })();
-const stem = new THREE.CylinderGeometry(0.028, 0.04, 0.13, 8).translate(0.01, 0.31, 0), capMat = plain('#8a5a30', { roughness: 0.85, side: THREE.DoubleSide });
-// The float: a white cap with a stripe and a ring to grab.
-const dome = new THREE.SphereGeometry(R, 30, 12, 0, Math.PI * 2, 0, Math.PI / 2), hoop = new THREE.TorusGeometry(0.065, 0.018, 8, 18).translate(0, R + 0.045, 0), stripe = new THREE.TorusGeometry(R * 0.83, 0.024, 8, 30).rotateX(Math.PI / 2).translate(0, R * 0.56, 0), white = plain('#f6f2e6', { roughness: 0.35, side: THREE.DoubleSide });
+const R = 0.3, HALF = Math.PI / 2, bent = (g, fn) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, ...fn(p.getX(i), p.getY(i), p.getZ(i))); g.computeVertexNormals(); return g; };
+// q scales the detail. The one in your hand is fine, the ones in the tank are coarse.
+const kit = q => {
+  const n = v => Math.max(5, Math.round(v * q)), dome = (r, w, h) => new THREE.SphereGeometry(r, w, h, 0, Math.PI * 2, 0, HALF), hoop = (r, t, seg, arc = 30) => new THREE.TorusGeometry(r, t, seg, n(arc)).rotateX(HALF);
+  return {
+    cup: [new THREE.SphereGeometry(R, n(26), n(10), 0, Math.PI * 2, HALF, HALF), hoop(R, 0.022, n(8))],
+    // A pleated, steamy dumpling top.
+    wrapper: { lid: [bent(dome(R, Math.max(30, n(40)), n(12)), (x, y, z) => { const t = Math.min(1, y / R * 1.6), k = 1 - t * 0.13 * (0.5 + 0.5 * Math.cos((Math.atan2(z, x) + y * 3) * 10)); return [x * k, y * (y > R * 0.97 ? 1.09 : 1), z * k]; })], tint: [] },
+    // A bumpy brown cap with a stem.
+    acorn: { lid: [bent(dome(R * 1.07, n(44), n(16)), (x, y, z) => { const k = 1 + 0.035 * Math.cos(Math.atan2(z, x) * 14 + y * 22) * Math.cos(y * 40); return [x * k, y * 0.86, z * k]; }), new THREE.CylinderGeometry(0.028, 0.04, 0.13, 8).translate(0.01, 0.31, 0)], tint: [] },
+    // A white cap with a stripe and a ring to grab.
+    float: { lid: [dome(R, n(30), n(12))], tint: [hoop(R * 0.83, 0.024, n(8)).translate(0, R * 0.56, 0), new THREE.TorusGeometry(0.065, 0.018, n(8), n(18)).translate(0, R + 0.045, 0)] },
+  };
+};
+const FINE = kit(1), COARSE = kit(0.5), both = { side: THREE.DoubleSide };
+const LID = { wrapper: plain('#fbe6c4', { roughness: 0.4, ...both }), acorn: plain('#8a5a30', { roughness: 0.85, ...both }), float: plain('#f6f2e6', { roughness: 0.35, ...both }) }, cups = new Map();
 export function capsuleMesh(color, style = 'wrapper') {
-  if (!mats.has(color)) mats.set(color, plain(color, { roughness: 0.3, side: THREE.DoubleSide })); const m = mats.get(color), g = new THREE.Group();
-  g.top = new THREE.Group(); g.bottom = new THREE.Group(); if (style === 'acorn') g.top.add(new THREE.Mesh(cap, capMat), new THREE.Mesh(stem, capMat)); else if (style === 'float') g.top.add(new THREE.Mesh(dome, white), new THREE.Mesh(stripe, m), new THREE.Mesh(hoop, m)); else g.top.add(new THREE.Mesh(lid, lidMat)); g.bottom.add(new THREE.Mesh(cup, m), new THREE.Mesh(band, m)); g.add(g.top, g.bottom); for (const q of [g.top, g.bottom]) q.children.forEach(c => { c.castShadow = true; }); return g;
+  if (!cups.has(color)) cups.set(color, plain(color, { roughness: 0.3, ...both })); const m = cups.get(color), g = new THREE.Group(), K = FINE[style], set = (geos, mat) => geos.map(q => { const o = new THREE.Mesh(q, mat); o.castShadow = true; return o; });
+  g.top = new THREE.Group(); g.bottom = new THREE.Group(); g.top.add(...set(K.lid, LID[style]), ...set(K.tint, m)); g.bottom.add(...set(FINE.cup, m)); g.add(g.top, g.bottom); return g;
+}
+
+// All the capsules in one machine, drawn in two calls: the lids, and the colored cups.
+export class CapsuleSwarm {
+  constructor(style, max, center, radius) {
+    const K = COARSE[style], flat = l => mergeGeometries(l.map(g => { g = g.toNonIndexed(); g.deleteAttribute('uv'); return g; })); this.max = max; this.o = new THREE.Object3D(); this.c = new THREE.Color();
+    this.meshes = [new THREE.InstancedMesh(flat(K.lid), LID[style], max), new THREE.InstancedMesh(flat([...COARSE.cup, ...K.tint]), plain('#ffffff', { roughness: 0.3, ...both }), max)];
+    for (const m of this.meshes) { m.castShadow = true; m.userData.live = true; m.boundingSphere = new THREE.Sphere(center, radius); } this.meshes[1].setColorAt(0, this.c);
+  }
+  sync(balls) {
+    const n = Math.min(this.max, balls.length), [a, b] = this.meshes; a.count = b.count = n;
+    for (let i = 0; i < n; i++) { this.o.position.copy(balls[i].body.translation()); this.o.quaternion.copy(balls[i].body.rotation()); this.o.updateMatrix(); a.setMatrixAt(i, this.o.matrix); b.setMatrixAt(i, this.o.matrix); b.setColorAt(i, this.c.set(balls[i].color)); }
+    a.instanceMatrix.needsUpdate = b.instanceMatrix.needsUpdate = b.instanceColor.needsUpdate = true;
+  }
 }

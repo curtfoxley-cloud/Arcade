@@ -2,14 +2,15 @@
 import * as THREE from 'three';
 import { plain, canvasTex, fitText, meshFor } from './materials.js';
 import { TANK } from '../gasha/dispenser.js';
-import { capsuleMesh } from './capsule.js';
+import { CapsuleSwarm } from './capsule.js';
+import { fuse, live } from './fuse.js';
 import { buildModel } from './models.js';
 import { ITEMS } from '../data/catalog.js';
 export const CRANK = { x: 0, y: 3.35, z: 1.42 };
 
 export class DispenserView {
   constructor(disp) {
-    this.disp = disp; const r = this.root = new THREE.Group(), S = disp.station, L = S.look, T = TANK; this.map = new Map();
+    this.disp = disp; const r = this.root = new THREE.Group(), S = disp.station, L = S.look, T = TANK;
     const red = plain(L.shell, { roughness: 0.4 }), cream = plain('#fff0cf', { roughness: 0.5 }), wood = plain(L.wood), dark = plain('#35161a'), gold = plain(L.trim, { roughness: 0.35 }), chrome = plain('#d5dbe4', { metalness: 0.85, roughness: 0.25 });
     const add = (w, h, d, m, x, y, z, p = r) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; p.add(q); return q; };
     const W = 3.7, D = 2.5, f = D / 2;
@@ -37,11 +38,12 @@ export class DispenserView {
     // Life rings on the front of the base.
     if (L.rings) for (const x of [-1, 1]) { const G = new THREE.Group(), t = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.11, 10, 32), plain('#f6f2e6')); G.add(t); for (let i = 0; i < 4; i++) { const q = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.116, 10, 8, 0.5), plain('#ff6a2a')); q.rotation.z = i * Math.PI / 2 + 0.53; G.add(q); } G.position.set(x * 1.3, 2.0, f + 0.09); r.add(G); }
     this.mascot = meshFor(buildModel(ITEMS.get(L.mascot)), 1.25); this.mascot.position.set(0, topY + 1.68 - buildModel(ITEMS.get(L.mascot)).minY * 1.25, f - 0.45); r.add(this.mascot);
-    const lamp = new THREE.PointLight('#ffd9a0', 22, 8, 1.8); lamp.position.set(0, T.y + T.h + 0.2, 1.6); r.add(lamp);
+    this.lamp = { color: '#ffd9a0', power: 22, reach: 8, x: 0, y: T.y + T.h + 0.2, z: 1.6 };
+    for (const q of [this.crank, this.rotor, this.mascot, ...this.lanterns]) { live(q); if (q !== this.mascot) fuse(q); } fuse(r);
+    this.swarm = new CapsuleSwarm(L.capsule, 26, new THREE.Vector3(0, 4.3, 0.6), 3.4); r.add(...this.swarm.meshes);
   }
-  #at(b) { let m = this.map.get(b); if (!m) { m = capsuleMesh(b.color, this.disp.station.look.capsule); this.map.set(b, m); this.root.add(m); } m.position.copy(b.body.translation()); m.quaternion.copy(b.body.rotation()); return m; }
   sync(time) {
-    const d = this.disp, live = new Set(d.balls); if (d.out) live.add(d.out); for (const b of live) this.#at(b); for (const [b, m] of this.map) if (!live.has(b)) { this.root.remove(m); this.map.delete(b); }
+    const d = this.disp; this.swarm.sync(d.out ? [...d.balls, d.out] : d.balls);
     this.crank.rotation.z = -d.angle; this.rotor.rotation.y = d.angle; this.lanterns.forEach((l, i) => { l.rotation.z = Math.sin(time * 1.1 + i) * 0.06; }); this.mascot.scale.set(1.25, 1.25 * (1 + Math.sin(time * 2.2) * 0.025), 1.25);
   }
 }

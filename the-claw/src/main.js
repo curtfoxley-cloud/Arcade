@@ -80,10 +80,10 @@ async function start() {
     update() { this.frame(); for (const q of stalls) q.disp.update(1 / 60); }, action(a) { if (a === 'menu') go('settings'); } };
 
   const claw = { name: 'claw', id: 'claw', world: true, acc: 0, yaw: 0, goal: 0, result: [], pitch: 0,
-    enter() { bays.forEach(b => { b.view.root.visible = true; }); $('clawName').textContent = def.name; const n = def.pool.filter(i => store.count(i)).length; $('clawInfo').textContent = `${def.cost} ticket a play\nGrip ${'●'.repeat(def.gripRating)}${'○'.repeat(5 - def.gripRating)}, always\n${n} of ${def.pool.length} prizes found`; this.hints(); this.gift(); if (!store.s.seenHelp) { store.update(s => { s.seenHelp = true; }); toast('Line up the ring over a prize, then lower. The red chute is yours.', 5200); } },
+    enter() { $('clawName').textContent = def.name; const n = def.pool.filter(i => store.count(i)).length; $('clawInfo').textContent = `${def.cost} ticket a play\nGrip ${'●'.repeat(def.gripRating)}${'○'.repeat(5 - def.gripRating)}, always\n${n} of ${def.pool.length} prizes found`; this.hints(); this.gift(); if (!store.s.seenHelp) { store.update(s => { s.seenHelp = true; }); toast('Line up the ring over a prize, then lower. The red chute is yours.', 5200); } },
     exit() { audio.motor(0); this.showAll(true); input.touch.x = input.touch.y = 0; this.goal = 0; saveLayout(); },
     // From the side, the neighbors would block the view.
-    showAll(on) { for (const b of bays) b.view.root.visible = on || b === bay; for (const q of stalls) q.view.root.visible = on; },
+    showAll(on) { this.alone = !on; },
     gift() { const g = store.topUp(def.cost); if (g) toast(`Someone left ${g} tickets in the return slot. They are yours now.`, 3600); },
     hints() { const s = ctl.state; $('dropBtn').textContent = s === 'lower' ? 'Grab' : 'Lower'; $('dropBtn').disabled = ctl.busy && s !== 'lower'; hint($('clawHint'), s === 'lower' ? [['confirm', 'Grab now']] : [['move', 'Move'], ['confirm', 'Lower'], ['y', 'Side view'], ['x', 'Prizes'], ['back', 'Leave']]); $('clawHint').style.visibility = ctl.busy && s !== 'lower' ? 'hidden' : ''; },
     action(a) {
@@ -222,10 +222,12 @@ async function start() {
   // Settings from the save, then go.
   const S = store.s.settings; audio.volume = S.volume; input.rumbleOn = S.rumble; if (S.quality !== 'high') view.setQuality(S.quality);
   addEventListener('visibilitychange', () => { if (document.hidden) { audio.motor(0); if (!ctl.busy) saveLayout(); audio.ctx?.suspend?.(); } else if (audio.ctx) audio.ctx.resume(); });
+  // Machines far from the camera's target are not drawn. The short wait lets the camera arrive first.
+  let near = 0; const cull = dt => { const spot = mode === claw ? bay : mode === gasha || (mode === reveal && reveal.back === 'gasha') ? stall : mode === reveal ? bay : null; near = spot ? near + dt : 0; for (const q of [...bays, ...stalls]) q.view.root.visible = !spot || q === spot || (!(mode === claw && claw.alone) && (near < 0.7 || Math.abs(q.x - spot.x) < 8)); };
   const frame = dt => {
     time += dt; input.poll(performance.now()); mode.update(dt);
     if (mode.world) { for (const b of bays) { const on = mode === claw && b === bay; b.view.sync(time, { aiming: on && ['aim', 'lower'].includes(ctl.state), axes: on ? input.axes : { x: 0, y: 0 } }); b.view.chase(time, b.ctl.busy); } for (const q of stalls) q.view.sync(time); }
-    view.render(dt, { world: !!mode.world, stage: !!mode.stage });
+    cull(dt); view.lampsAt(mode === claw ? [bay.view] : mode === gasha || (mode === reveal && reveal.back === 'gasha') ? [stall.view] : bays.map(b => b.view)); view.shadows(mode !== claw && mode !== gasha, dt); view.render(dt, { world: !!mode.world, stage: !!mode.stage });
   };
   go('home'); view.cam.position.copy(view.pos); view.at.copy(view.look);
   let last = performance.now(), run = true; const loop = n => { if (run) { const dt = Math.min(0.1, (n - last) / 1000); last = n; frame(dt); } requestAnimationFrame(loop); };
