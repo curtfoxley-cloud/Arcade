@@ -1,5 +1,6 @@
 // Drives the built game in Chromium with a fake gamepad, real touch events, and the keyboard.
 // Run: node tests/e2e.mjs [path to chromium]. Writes screenshots to shots/.
+// ONLY=claw|ice|gasha|collection|phone runs one part. The parts are independent, so they can run side by side.
 import { chromium } from 'playwright-core'; import { mkdirSync } from 'node:fs'; import assert from 'node:assert/strict';
 mkdirSync('shots', { recursive: true });
 const exe = process.argv[2] ?? process.env.CHROMIUM ?? '/opt/pw-browsers/chromium', url = 'file://' + new URL('../dist/index.html', import.meta.url).pathname;
@@ -17,12 +18,11 @@ const get = (p, f) => p.evaluate(f), press = async (p, i) => { await p.evaluate(
 // Steer with the stick toward the easiest-looking prize.
 const steer = async (p, set) => { for (let i = 0; i < 80; i++) { const d = await get(p, () => { const { cw, ctl } = theClaw; const T = cw.prizes.map(q => q.body.translation()); globalThis.goal ??= T.map(u => [u, Math.min(...T.filter(v => v !== u).map(v => Math.hypot(u.x - v.x, u.z - v.z) + Math.max(0, u.y - v.y))) + u.y * 0.8]).filter(([u]) => Math.abs(u.x) < 2.3 && Math.abs(u.z) < 1.4).sort((a, b) => b[1] - a[1])[0][0]; return [goal.x - cw.target.x, goal.z - cw.target.z]; }); if (Math.hypot(...d) < 0.06) break; await set(d.map(n => Math.max(-1, Math.min(1, n * 2.5)))); await adv(p, 0.05); } await set([0, 0]); await adv(p, 0.3); await p.evaluate(() => { goal = undefined; }); };
 
-const only = process.env.ONLY; let p;
-if (only !== 'phone') {
-// 1. Steam Deck: 1280x800, gamepad only.
-const deck = await b.newContext({ viewport: { width: 1280, height: 800 } }); p = await open(deck); await p.evaluate(() => { padOn = true; });
-await adv(p, 0.5); await press(p, 15); await press(p, 14); await shot(p, 'deck-home'); await press(p, 0); assert.equal(await get(p, () => theClaw.mode), 'claw'); await adv(p, 1); await shot(p, 'deck-claw');
+const only = process.env.ONLY, parts = ['claw', 'ice', 'gasha', 'collection', 'phone']; assert.ok(!only || parts.includes(only), 'ONLY must be one of ' + parts); const runs = n => !only || only === n; let p, deck;
+// Each Steam Deck part starts from a new save at 1280x800, gamepad only, with the first machine focused on the home screen.
+const openDeck = async () => { deck = await b.newContext({ viewport: { width: 1280, height: 800 } }); p = await open(deck); await p.evaluate(() => { padOn = true; }); await adv(p, 0.5); await press(p, 15); await press(p, 14); };
 const stick = d => p.evaluate(d => { fakePad.axes[0] = d[0]; fakePad.axes[1] = d[1]; }, d);
+// 1. Win a prize from each claw machine.
 const playUntilWin = async tag => { let won = false, plays = 0; while (!won && plays < 14) {
   const t0 = await get(p, () => theClaw.store.s.tickets); await steer(p, stick); if (!plays) { await press(p, 3); await adv(p, 1); await shot(p, tag + '-side'); await press(p, 3); await adv(p, 0.5); }
   await press(p, 0); plays++; if (await get(p, () => theClaw.ctl.busy)) assert.equal(await get(p, () => theClaw.store.s.claw.inPlay), 1);
@@ -30,10 +30,11 @@ const playUntilWin = async tag => { let won = false, plays = 0; while (!won && p
   won = await get(p, () => theClaw.mode === 'reveal'); const t1 = await get(p, () => theClaw.store.s.tickets); if (won) assert.ok(t1 > t0 - 1 && await get(p, () => Object.keys(theClaw.store.s.items).length > 0)); 
 }
 console.log(`${tag}: ${plays} plays to first win`); assert.ok(won, 'no win in 14 plays'); await adv(p, 1); await shot(p, tag + '-win'); while (await get(p, () => theClaw.mode) === 'reveal') await press(p, 0); assert.equal(await get(p, () => theClaw.mode), 'claw'); };
-await playUntilWin('deck');
+if (runs('claw')) { await openDeck(); await shot(p, 'deck-home'); await press(p, 0); assert.equal(await get(p, () => theClaw.mode), 'claw'); await adv(p, 1); await shot(p, 'deck-claw'); await playUntilWin('deck'); await press(p, 1); assert.equal(await get(p, () => theClaw.mode), 'home'); await deck.close(); }
 // The second machine, reached with the D-pad from the home screen.
-await press(p, 1); await press(p, 15); await press(p, 15); await press(p, 0); assert.equal(await get(p, () => theClaw.cw.def.id), 'iceshack'); await adv(p, 0.5); await playUntilWin('ice'); assert.ok(await get(p, () => theClaw.bays[1].def.pool.some(i => theClaw.store.s.items[i])));
-await press(p, 1); assert.equal(await get(p, () => theClaw.mode), 'home'); await p.evaluate(() => { theClaw.store.update(s => { s.tickets = 40; }); });
+if (runs('ice')) { await openDeck(); await press(p, 15); await press(p, 15); await press(p, 0); assert.equal(await get(p, () => theClaw.cw.def.id), 'iceshack'); await adv(p, 0.5); await playUntilWin('ice'); assert.ok(await get(p, () => theClaw.bays[1].def.pool.some(i => theClaw.store.s.items[i])));
+await press(p, 1); assert.equal(await get(p, () => theClaw.mode), 'home'); await deck.close(); }
+if (runs('gasha')) { await openDeck(); await p.evaluate(() => { theClaw.store.update(s => { s.tickets = 40; }); });
 await press(p, 15); await press(p, 0); assert.equal(await get(p, () => theClaw.mode), 'gasha'); const before = await get(p, () => theClaw.store.s.tickets); await press(p, 0); assert.equal(await get(p, () => theClaw.store.s.tickets), before - 5); await shot(p, 'deck-gasha');
 // Rotate the stick clockwise to crank.
 for (let i = 0; i < 30; i++) { await p.evaluate(i => { fakePad.axes[0] = Math.cos(i * 0.4); fakePad.axes[1] = Math.sin(i * 0.4); }, i); await adv(p, 0.02); } await stick([0, 0]); await adv(p, 4.5); assert.ok(await get(p, () => theClaw.disp.landed), 'capsule did not land'); await shot(p, 'deck-tray');
@@ -47,16 +48,15 @@ await p.evaluate(() => { fakePad.buttons[3].pressed = true; }); await adv(p, 0.3
 // The second station: hold A to crank, twist, and get a miniature.
 await p.evaluate(() => { theClaw.go('home'); document.querySelector('[data-go=claw]').focus(); }); for (let i = 0; i < 3; i++) await press(p, 15); await press(p, 0); assert.equal(await get(p, () => theClaw.disp.station.id), 'northwoods'); await adv(p, 0.3); await press(p, 0); await shot(p, 'north'); await p.evaluate(() => { fakePad.buttons[0].pressed = true; }); await adv(p, 1.6); await p.evaluate(() => { fakePad.buttons[0].pressed = false; }); await adv(p, 4.5); await press(p, 0); await p.evaluate(() => { fakePad.buttons[0].pressed = true; }); await adv(p, 0.4); await shot(p, 'north-twist'); await adv(p, 1.2); await p.evaluate(() => { fakePad.buttons[0].pressed = false; }); await adv(p, 1.5); assert.ok(await get(p, () => theClaw.stalls[1].station.items.some(i => theClaw.store.s.items[i.id]))); await shot(p, 'north-item');
 // 3. Quit mid-play refunds the ticket.
-await p.evaluate(() => { theClaw.use(theClaw.bays[0]); theClaw.go('claw'); theClaw.cw.target.x = 1; }); await adv(p, 0.5); const tk = await get(p, () => theClaw.store.s.tickets); await press(p, 0); assert.equal(await get(p, () => theClaw.store.s.tickets), tk - 1); await p.close(); p = await open(deck); assert.equal(await get(p, () => theClaw.store.s.tickets), tk);
+await p.evaluate(() => { theClaw.use(theClaw.bays[0]); theClaw.go('claw'); theClaw.cw.target.x = 1; }); await adv(p, 0.5); const tk = await get(p, () => theClaw.store.s.tickets); await press(p, 0); assert.equal(await get(p, () => theClaw.store.s.tickets), tk - 1); await p.close(); p = await open(deck); assert.equal(await get(p, () => theClaw.store.s.tickets), tk); await deck.close(); }
 // 4. Duplicates trade for tokens, tokens claim a missing capsule item.
+if (runs('collection')) { await openDeck();
 await p.evaluate(() => { const s = theClaw.store.s; for (const i of ['loon','goldloon','goose','execgoose','canoe','frog','robot','ufo','saturn','rock','potato','brick','cone','vhs','egg','disco']) s.items[i] = 1; for (const i of ['d-pork','d-soup','d-angry','d-sleepy','d-nested','d-siumai','d-wonton','d-steamer','d-shrimp','d-mochi','d-nervous','d-large','d-veg','d-potsticker','d-bao']) s.items[i] = 1; delete s.items['d-gold']; s.items['d-pork'] = 3; s.tokens = 29; theClaw.go('collection', { tab: 'northstar' }); }); await adv(p, 1); await shot(p, 'deck-coll-claw');
 await p.evaluate(() => theClaw.go('collection', { tab: 'dumpling' })); await adv(p, 1); await shot(p, 'deck-coll-dump'); await p.click('text=Trade an extra'); assert.deepEqual(await get(p, () => [theClaw.store.s.items['d-pork'], theClaw.store.s.tokens]), [2, 30]); await p.click('[data-id=d-gold]'); await p.click('text=Claim for 30'); assert.deepEqual(await get(p, () => [theClaw.store.s.items['d-gold'], theClaw.store.s.tokens]), [1, 0]); await adv(p, 1); await shot(p, 'deck-gold');
 await p.evaluate(() => { for (const i of theClaw.stalls[1].station.items) theClaw.store.s.items[i.id] = 1; theClaw.go('collection', { tab: 'northwoods' }); }); await adv(p, 1); await shot(p, 'north-coll'); for (const id of ['n-moose', 'n-bridge', 'n-aurora', 'n-camp']) { await p.click(`[data-id=${id}]`); await adv(p, 1); await shot(p, id); }
 // 5. Keyboard only, from the menu.
-await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await adv(p, 0.1); await p.evaluate(() => theClaw.go('home')); await p.evaluate(() => { document.activeElement.blur(); }); await p.focus('[data-go=claw]'); await p.keyboard.press('ArrowUp'); await p.keyboard.press('ArrowRight'); await p.keyboard.press('Enter'); assert.equal(await get(p, () => theClaw.mode), 'settings'); await adv(p, 0.2); await shot(p, 'deck-settings'); await p.close(); await deck.close();
-
-}
-if (only !== 'deck') {
+await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await adv(p, 0.1); await p.evaluate(() => theClaw.go('home')); await p.evaluate(() => { document.activeElement.blur(); }); await p.focus('[data-go=claw]'); await p.keyboard.press('ArrowUp'); await p.keyboard.press('ArrowRight'); await p.keyboard.press('Enter'); assert.equal(await get(p, () => theClaw.mode), 'settings'); await adv(p, 0.2); await shot(p, 'deck-settings'); await deck.close(); }
+if (runs('phone')) {
 // 6. Android phone, landscape, touch only.
 const ph = await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }); p = await open(ph); const tap = async q => { await p.tap(q); await p.waitForTimeout(150); }; await adv(p, 0.3); await shot(p, 'phone-home'); await tap('[data-go=claw]'); await adv(p, 0.5); await shot(p, 'phone-claw');
 const cdp = await ph.newCDPSession(p), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y]) => ({ x, y })) }), J = await p.locator('#joy').boundingBox(), jc = [J.x + J.width / 2, J.y + J.height / 2];
@@ -72,4 +72,4 @@ await p.evaluate(() => { theClaw.go('claw'); theClaw.cw.target.x = 0.5; }); awai
 await p.evaluate(() => { theClaw.go('claw'); theClaw.cw.target.x = 0.5; theClaw.ctl.vel.x = 0; }); await adv(p, 0.3); const D = await p.locator('#dropBtn').boundingBox(), dc = [D.x + D.width / 2, D.y + D.height / 2]; await touch('touchStart', [jc]); await touch('touchStart', [jc, dc]); await touch('touchEnd', [jc]); await touch('touchEnd', []); assert.equal(await get(p, () => theClaw.ctl.state), 'lower', 'two-finger lower'); await adv(p, 12); if (await get(p, () => theClaw.mode) === 'reveal') await shot(p, 'phone-win');
 await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(500); for (const m of ['home', 'claw', 'gasha', 'collection']) { await p.evaluate(m => theClaw.go(m), m); await adv(p, 0.5); await shot(p, 'tall-' + m); }
 }
-await b.close(); assert.deepEqual(errors, []); console.log('e2e ok, no console errors, no network requests');
+await b.close(); console.log(`${only ?? 'all'}: ${(performance.now() / 1000).toFixed(0)} s`); assert.deepEqual(errors, []); console.log('e2e ok, no console errors, no network requests');
