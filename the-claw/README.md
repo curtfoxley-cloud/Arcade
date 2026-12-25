@@ -1,0 +1,41 @@
+# The Claw
+
+An offline arcade collection game. Win prizes from a claw machine with real physics, spend tickets on capsules, and squish what you find.
+
+## Play
+
+`npm install && npm run build` writes one file, `dist/index.html`. Open it in any modern browser. It needs no server and no internet.
+
+| Action | Steam Deck | Keyboard | Touch |
+| --- | --- | --- | --- |
+| Move claw, menus | Left stick, D-pad | Arrows, WASD | Joystick |
+| Lower, then grab early | A | Space, Enter | Lower / Grab |
+| Side view | Y | V | Side view |
+| Swing the camera | Right stick, LB / RB | Q, E | Drag |
+| Turn the crank | Rotate left stick, or hold A | Hold Space | Drag the crank |
+| Open a capsule | Hold A | Hold Space | Drag |
+| Squish | Hold Y | Hold V | Press |
+| Back | B | Esc | Leave |
+
+## How it is built
+
+- `src/data/` holds the content: machines, stations, prizes, odds, rarity. Add a machine or station here.
+- `src/claw/` is the claw. `world.js` is the physics. `controller.js` is the sequence.
+- `src/gasha/` is the capsule tank, the draw, and the squish spring.
+- `src/render/` draws everything. `models.js` builds each prize from simple solids. The colliders come from the same solids.
+- `src/core/` is input, audio, and the save.
+- `src/ui/` is styles and menu focus.
+
+## Fairness
+
+- The claw has no randomness. Each finger is a motor with a fixed torque limit, `gripTorque`. The same inputs give the same result, and a test checks it.
+- Rarity never touches grip or physics.
+- Capsules are drawn from the odds table printed on the machine.
+- Tickets are only ever earned in the game. If you run out, you get more.
+
+## Tests
+
+- `npm test` checks the rules and physics in Node.
+- `node tests/bot.mjs 6` reports the win rate of a simple bot. `SMART=1` makes it pick easier targets.
+- `node tests/singles.mjs` checks that every prize can be picked up.
+- `node tests/e2e.mjs <chromium path>` drives the built game with a fake gamepad, touch, and keyboard.

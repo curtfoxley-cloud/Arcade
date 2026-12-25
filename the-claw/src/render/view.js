@@ -1,0 +1,35 @@
+// Renderer, lights, cameras, and thumbnails.
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildRoom } from './room.js';
+import { Stage } from './stage.js';
+import { meshFor } from './materials.js';
+import { buildModel } from './models.js';
+
+export class View {
+  constructor(canvas) {
+    const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 0.92; r.autoClear = false; r.setClearColor('#2a1220');
+    const pm = new THREE.PMREMGenerator(r); this.env = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
+    const s = this.scene = new THREE.Scene(); s.environment = this.env; s.environmentIntensity = 0.32; s.fog = new THREE.Fog('#3a1a2c', 26, 60);
+    s.add(new THREE.HemisphereLight('#ffe9cf', '#5a2f4a', 1.15)); const k = this.key = new THREE.DirectionalLight('#fff0d6', 2.1); k.castShadow = true; k.shadow.mapSize.set(1024, 1024); k.shadow.bias = -0.0006; k.shadow.normalBias = 0.03; Object.assign(k.shadow.camera, { left: -5, right: 5, top: 7, bottom: -5, near: 1, far: 34 }); s.add(k, k.target);
+    s.add(buildRoom()); this.cam = new THREE.PerspectiveCamera(38, 1, 0.3, 140); this.pos = new THREE.Vector3(3, 7, 26); this.at = new THREE.Vector3(5, 5, 0); this.look = this.at.clone(); this.cam.position.copy(this.pos); this.stage = new Stage(this.env); this.thumbs = new Map(); this.quality = 'high';
+    addEventListener('resize', () => this.resize()); this.resize();
+  }
+  setQuality(q) { this.quality = q; this.r.shadowMap.enabled = q === 'high'; this.key.castShadow = q === 'high'; this.scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); this.resize(); }
+  resize() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, this.quality === 'high' ? 1.75 : 1)); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
+  // Aim the camera. Narrow screens step back so the machine still fits.
+  aim(pos, look, { width = 9, snap = false } = {}) { const dir = pos.clone().sub(look), dist = dir.length(), need = width / (2 * Math.tan(this.cam.fov * Math.PI / 360) * this.cam.aspect); this.pos.copy(look).addScaledVector(dir, Math.max(1, need / dist)); this.look.copy(look); if (snap) { this.cam.position.copy(this.pos); this.at.copy(this.look); } }
+  lightOn(x, z = 0) { this.key.position.set(x + 4, 17, z + 9); this.key.target.position.set(x, 4, z); }
+  render(dt, { world = true, stage = false } = {}) {
+    const k = 1 - Math.exp(-dt * 6); this.cam.position.lerp(this.pos, k); this.at.lerp(this.look, k); this.cam.lookAt(this.at); const far = this.cam.position.distanceTo(this.at); this.scene.fog.near = far + 3; this.scene.fog.far = far + 42; this.r.clear(); if (world) this.r.render(this.scene, this.cam); if (stage) { this.r.clearDepth(); this.r.render(this.stage.scene, this.stage.cam); }
+  }
+  project(v) { const p = v.clone().project(this.cam); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }
+  thumb(item) {
+    if (this.thumbs.has(item.id)) return this.thumbs.get(item.id);
+    if (!this.th) { const c = document.createElement('canvas'); c.width = c.height = 144; const s = new THREE.Scene(); s.environment = this.env; s.environmentIntensity = 0.36; s.add(new THREE.HemisphereLight('#fff4e0', '#7a3b4a', 0.95)); const l = new THREE.DirectionalLight('#fff1d8', 1.6); l.position.set(2, 4, 4); s.add(l); const cam = new THREE.PerspectiveCamera(26, 1, 0.1, 30); this.th = { c, s, cam, rt: new THREE.WebGLRenderTarget(288, 288, { samples: 4, colorSpace: THREE.SRGBColorSpace }) }; }
+    const { c, s, cam, rt } = this.th, model = buildModel(item), g = meshFor(model), R = model.size.length() / 2; g.position.copy(model.center).negate(); const piv = new THREE.Group(); piv.add(g); piv.rotation.y = item.source === 'claw' ? -0.45 : 0.15; s.add(piv); cam.position.set(0, R * 1.3, R * 4.3); cam.lookAt(0, 0, 0);
+    const px = new Uint8Array(288 * 288 * 4), old = this.r.getClearAlpha(), oc = this.r.getClearColor(new THREE.Color()); this.r.setRenderTarget(rt); this.r.setClearColor(0, 0); this.r.clear(); this.r.render(s, cam); this.r.readRenderTargetPixels(rt, 0, 0, 288, 288, px); this.r.setRenderTarget(null); this.r.setClearColor(oc, old); s.remove(piv);
+    const big = document.createElement('canvas'); big.width = big.height = 288; const im = new ImageData(288, 288); for (let y = 0; y < 288; y++) for (let x = 0; x < 288; x++) { const a = ((287 - y) * 288 + x) * 4, b = (y * 288 + x) * 4; for (let i = 0; i < 3; i++) im.data[b + i] = px[a + i]; im.data[b + 3] = px[a + 3]; } big.getContext('2d').putImageData(im, 0, 0);
+    const q = c.getContext('2d'); q.clearRect(0, 0, 144, 144); q.drawImage(big, 0, 0, 144, 144); const url = c.toDataURL(); this.thumbs.set(item.id, url); return url;
+  }
+}

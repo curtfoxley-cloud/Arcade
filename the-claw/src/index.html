@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Claw</title>
+<meta name="claude:search" content="The Claw is a playable 3D arcade game. Players steer a physics-based claw machine to win toys, spend tickets at a dumpling-themed gashapon capsule machine, squish what they find, and fill a collection. Warm retro mall-arcade look. Works with gamepad, touch, and keyboard. Also called a crane game, UFO catcher, or gachapon game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#2a1220">
+<style>/*CSS*/</style>
+</head>
+<body>
+<canvas id="gl" aria-label="The arcade"></canvas>
+<div id="ui">
+  <div id="purse" aria-live="polite"><span class="tix"><b id="tix">0</b> tickets</span><span class="tok"><b id="tok">0</b> tokens</span></div>
+
+  <section id="home" class="screen">
+    <h1>The Claw</h1>
+    <nav>
+      <button data-go="claw" class="big"><b>The Lucky Loon</b><span>Claw machine. 1 ticket a play.</span></button>
+      <button data-go="gasha" class="big alt"><b>The Dumpling Department</b><span>Gashapon. 5 tickets a capsule.</span></button>
+      <button data-go="collection">Collection <i id="homeCount"></i></button>
+      <button data-go="settings">Settings</button>
+    </nav>
+  </section>
+
+  <section id="claw" class="screen">
+    <button class="corner" data-act="back">Leave</button>
+    <div class="info"><b id="clawName"></b><span id="clawInfo"></span></div>
+    <div id="joy" class="touch" aria-label="Move the claw"><div></div></div>
+    <div class="pads touch"><button data-act="y">Side view</button><button data-act="x">Prizes</button><button id="dropBtn" class="go" data-act="confirm">Lower</button></div>
+    <p class="hint" id="clawHint"></p>
+  </section>
+
+  <section id="gasha" class="screen">
+    <button class="corner" data-act="back">Leave</button>
+    <div class="info" id="odds"></div>
+    <div class="pads"><button data-act="x" class="nopad">Catalogue</button><button id="gashaBtn" class="go"></button></div>
+    <p class="hint" id="gashaHint"></p>
+  </section>
+
+  <section id="reveal" class="screen">
+    <div class="slot"></div>
+    <div class="card"><p id="rvTag"></p><h2 id="rvName"></h2><p id="rvText"></p><p id="rvGain"></p><div class="row" id="rvBtns"></div><p id="rvHint"></p></div>
+  </section>
+
+  <section id="collection" class="screen">
+    <div class="left"><header><button class="corner" data-act="back">Back</button><div id="tabs"></div></header><div id="grid"></div></div>
+    <div class="right"><div class="slot"></div><div class="detail"><p id="cdTag"></p><h2 id="cdName"></h2><p id="cdText"></p><div class="row" id="cdBtns"></div></div></div>
+  </section>
+
+  <section id="settings" class="screen">
+    <div class="sheet"><h2>Settings</h2>
+      <label for="vol">Sound <output id="volOut"></output></label><input id="vol" type="range" min="0" max="100" step="10">
+      <button id="sRumble"></button><button id="sQuality"></button><button id="sFull">Full screen</button><button id="sErase" class="danger">Erase save</button><button data-act="back" class="go">Done</button>
+      <p id="saveNote"></p></div>
+  </section>
+  <div id="toast" role="status"></div>
+</div>
+<div id="boot"><h1>The Claw</h1><p>Plugging things in</p></div>
+<script type="module">/*JS*/</script>
+</body>
+</html>
