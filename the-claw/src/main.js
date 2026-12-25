@@ -15,6 +15,9 @@ import { CounterView } from './render/counterView.js';
 import { LiveTicket } from './render/ticket.js';
 import { printTicket } from './pulltab/print.js';
 import { averageReturn, ticketId } from './data/pulltabs.js';
+import { Shelves } from './room/shelves.js';
+import { roomModes } from './room/roomMode.js';
+import { Museum } from './render/museum.js';
 import { moveFocus } from './ui/nav.js';
 
 const $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z), pick = a => a[Math.floor(Math.random() * a.length)];
@@ -76,7 +79,7 @@ async function start() {
       if (['up', 'down', 'left', 'right'].includes(a)) { const f = document.activeElement; if (f?.type === 'range' && (a === 'left' || a === 'right')) { if (input.device === 'pad') { f.value = +f.value + (a === 'left' ? -10 : 10); f.dispatchEvent(new Event('input')); } return; } if (moveFocus($(mode.id), a)) audio.ui(); return; }
       if (a === 'confirm' && !repeat) { const f = document.activeElement; if ($(mode.id).contains(f) && f.tagName === 'BUTTON') { f.click(); return; } }
     }
-    if (!repeat) mode.action?.(a);
+    if (!repeat || mode.repeats) mode.action?.(a);
   };
 
   // ---- Modes ----
@@ -218,7 +221,7 @@ async function start() {
   let ySquish = false; const squishKeys = () => { const h = input.held('y') && stage.softItem; if (h && !ySquish) { stage.pokeTop(); audio.squish(); input.rumble(30, 0.4); } else if (!h && ySquish) { stage.release(); audio.boing(); } ySquish = h; if (h) stage.squish.lean = input.stick.x; };
 
   const collection = { name: 'collection', id: 'collection', menu: true, stage: true, tab: MACHINES[0].id,
-    enter(arg, from) { if (from !== 'collection') this.back = from; if (arg?.tab) this.tab = arg.tab; this.sel = null; this.tabs(); this.fill(); this.select(this.list().find(id => store.count(id)) ?? this.list()[0], true); },
+    enter(arg, from) { if (from !== 'collection') this.back = from; if (arg?.tab) this.tab = arg.tab; this.sel = null; this.tabs(); this.fill(); this.select(arg?.id ?? this.list().find(id => store.count(id)) ?? this.list()[0], true); },
     exit() { stage.clear(); }, get col() { return COLLECTIONS.find(c => c.id === this.tab); }, list() { return this.col.items; },
     tabs() { $('tabs').replaceChildren(...COLLECTIONS.map(c => { const b = btn(`${c.name} ${c.items.filter(i => store.count(i)).length}/${c.items.length}`, () => { this.tab = c.id; this.tabs(); this.fill(); this.select(this.list().find(id => store.count(id)) ?? this.list()[0], true); if (input.device !== 'touch') $('tabs').querySelector('.sel').focus(); }); b.classList.toggle('sel', c.id === this.tab); return b; })); $('tabs').querySelector('.sel').scrollIntoView({ inline: 'center', block: 'nearest' }); },
     fill() { $('grid').replaceChildren(...this.list().map(id => { const st = this.col.station, now = st && store.building(st)?.id === id, item = now ? partial(st, ITEMS.get(id)) : ITEMS.get(id), n = store.count(id), b = document.createElement('button'), im = new Image(); b.className = 'cell' + (n || now ? '' : ' no'); b.dataset.id = id; b.style.setProperty('--c', RARITY[item.rarity].color); im.src = view.thumb(item); im.alt = ''; b.append(im); b.setAttribute('aria-label', n ? `${item.name}, you have ${n}` : `Not found yet, ${RARITY[item.rarity].name}`); if (n > 1) { const u = document.createElement('u'); u.textContent = '×' + n; b.append(u); } b.onclick = () => { audio.ui(); this.select(id); }; b.onfocus = () => { if (input.device !== 'touch') this.select(id); }; return b; })); if (this.col.station) this.harbor(this.col.station); },
@@ -250,7 +253,11 @@ async function start() {
   $('sFull').onclick = () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => toast('Full screen is not available here.')); };
   $('sErase').onclick = () => { if (!armed) { armed = 1; settings.paint(); return; } armed = 0; store.reset(); for (const { disp: d } of stalls) { d.take(); d.unlocked = false; d.turned = 0; } hang(); for (const b of [...bays].reverse()) { use(b); restack(); saveLayout(); } settings.paint(); toast('Save erased. The shelves are bare again.'); };
 
-  const MODES = { home, claw, gasha, pull, tear, reveal, collection, settings };
+  // ---- The collection room ----
+  const shelves = new Shelves(store), museum = new Museum(view, shelves); view.scene.add(museum.root);
+  const { room, picker } = roomModes({ store, view, input, audio, shelves, museum, go: (...a) => go(...a), btn: (label, fn, cls = '') => { const b = document.createElement('button'); b.textContent = label; b.className = cls; onTap(b, 'pointerup', () => { audio.press(); fn(); }); return b; }, hint, toast, setTag, turnAxis });
+
+  const MODES = { home, claw, gasha, pull, tear, reveal, collection, settings, room, picker };
 
   // ---- Pointer wiring ----
   for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => { audio.press(); const t = b.dataset.go; const m = bays.find(q => q.def.id === t), g = stalls.find(q => q.station.id === t); if (m) { use(m); go('claw'); } else if (g) { useStall(g); go('gasha'); } else if (t === PULLTAB.id) go('pull'); else go(t, t === 'collection' ? {} : undefined); };
@@ -260,6 +267,7 @@ async function start() {
   let ghost = -1e9; addEventListener('click', e => { if (e.isTrusted && e.detail && e.timeStamp - ghost < 600) { e.stopImmediatePropagation(); e.preventDefault(); } ghost = -1e9; }, true);
   const onTap = (b, when, fn) => { b.addEventListener(when, e => { if (e.button) return; const r = b.getBoundingClientRect(); if (b.disabled || e.clientX < r.left - 12 || e.clientX > r.right + 12 || e.clientY < r.top - 12 || e.clientY > r.bottom + 12) return; ghost = e.timeStamp; fn(); }); b.addEventListener('click', e => { if (!e.detail) fn(); }); };
   for (const b of document.querySelectorAll('[data-act]')) onTap(b, b.id === 'dropBtn' ? 'pointerdown' : 'pointerup', () => { if (b.id !== 'dropBtn') audio.ui(); mode.action(b.dataset.act); });
+  onTap($('rmPrev'), 'pointerup', () => room.shift(-1)); onTap($('rmNext'), 'pointerup', () => room.shift(1));
   const gb = $('gashaBtn'); gb.onclick = () => { if (gasha.phase !== 'crank') gasha.action('confirm'); };
   gb.onpointerdown = () => { if (gasha.phase === 'crank') gasha.auto = true; }; for (const e of ['pointerup', 'pointercancel', 'pointerleave']) gb.addEventListener(e, () => { gasha.auto = false; });
   addEventListener('pointerdown', () => audio.wake(), true); addEventListener('contextmenu', e => e.preventDefault());
@@ -269,23 +277,24 @@ async function start() {
   const gl = $('gl'); let ptr = null, orbit = null;
   gl.onpointerdown = e => { if (ptr != null) return; ptr = e.pointerId; try { gl.setPointerCapture(ptr); } catch { /* fine */ } if (mode === claw) orbit = e.clientX; else if (mode === home) return; mode.down?.(e); };
   gl.onpointermove = e => { if (e.pointerId !== ptr) return; if (mode === claw && orbit != null) { claw.goal = Math.max(-1.4, Math.min(1.4, claw.goal - (e.clientX - orbit) * 0.006)); orbit = e.clientX; } mode.move?.(e); };
-  gl.onpointerup = gl.onpointercancel = e => { if (e.pointerId !== ptr) return; ptr = orbit = null; mode.up?.(e); };
+  gl.onpointerup = gl.onpointercancel = e => { if (e.pointerId !== ptr) return; ptr = orbit = null; const was = mode; mode.up?.(e); if (mode !== was) ghost = e.timeStamp; };
 
   // Settings from the save, then go.
   const S = store.s.settings; audio.volume = S.volume; input.rumbleOn = S.rumble; if (S.quality !== 'high') view.setQuality(S.quality);
   addEventListener('visibilitychange', () => { if (document.hidden) { audio.motor(0); if (!ctl.busy) saveLayout(); audio.ctx?.suspend?.(); } else if (audio.ctx) audio.ctx.resume(); });
   // Machines far from the camera's target are not drawn. The short wait lets the camera arrive first.
   let near = 0; const spotNow = () => { const m = mode === reveal ? reveal.back : mode.name; return m === 'claw' ? bay : m === 'gasha' ? stall : m === 'tear' || m === 'pull' ? counter : null; };
-  const cull = dt => { const spot = spotNow(); near = spot ? near + dt : 0; for (const q of [...bays, ...stalls, counter]) q.view.root.visible = !spot || q === spot || (!(mode === claw && claw.alone) && (near < 0.7 || Math.abs(q.x - spot.x) < 8)); };
+  const inRoom = () => mode === room || mode === picker;
+  const cull = dt => { if (inRoom()) { museum.root.visible = true; for (const q of [...bays, ...stalls, counter]) q.view.root.visible = false; return; } museum.root.visible = false; if (mode.world && Math.abs(view.cam.position.x - view.pos.x) > 100) { view.cam.position.copy(view.pos); view.at.copy(view.look); } const spot = spotNow(); near = spot ? near + dt : 0; for (const q of [...bays, ...stalls, counter]) q.view.root.visible = !spot || q === spot || (!(mode === claw && claw.alone) && (near < 0.7 || Math.abs(q.x - spot.x) < 8)); };
   const frame = dt => {
-    time += dt; input.poll(performance.now()); mode.update(dt);
+    time += dt; input.poll(performance.now()); mode.update(dt, time);
     if (mode.world) { for (const b of bays) { const on = mode === claw && b === bay; b.view.sync(time, { aiming: on && ['aim', 'lower'].includes(ctl.state), axes: on ? input.axes : { x: 0, y: 0 } }); b.view.chase(time, b.ctl.busy); } for (const q of stalls) q.view.sync(time); }
-    cull(dt); { const s = spotNow(); view.lampsAt(s ? [s.view] : bays.map(b => b.view)); } view.shadows(mode !== claw && mode !== gasha, dt); view.render(dt, { world: !!mode.world, stage: !!mode.stage });
+    cull(dt); { const s = spotNow(); view.lampsAt(inRoom() ? [museum] : s ? [s.view] : bays.map(b => b.view)); } view.shadows(mode !== claw && mode !== gasha, dt); view.render(dt, { world: !!mode.world, stage: !!mode.stage });
   };
   go('home'); view.cam.position.copy(view.pos); view.at.copy(view.look);
   let last = performance.now(), run = true; const loop = n => { if (run) { const dt = Math.min(0.1, (n - last) / 1000); last = n; frame(dt); } requestAnimationFrame(loop); };
   frame(1 / 60); $('boot').classList.add('gone'); requestAnimationFrame(loop);
   // Handle for automated tests and for poking around in the console.
-  globalThis.theClaw = { store, get cw() { return cw; }, get ctl() { return ctl; }, bays, use, stalls, useStall, get disp() { return disp; }, view, stage, input, go, frame, pause: v => { run = !v; }, get mode() { return mode.name; } };
+  globalThis.theClaw = { store, get cw() { return cw; }, get ctl() { return ctl; }, bays, use, stalls, useStall, get disp() { return disp; }, view, stage, input, go, frame, room, shelves, pause: v => { run = !v; }, get mode() { return mode.name; } };
 }
 start().catch(e => { console.error(e); document.querySelector('#boot p').textContent = 'The arcade could not start. ' + (e?.message ?? e); });

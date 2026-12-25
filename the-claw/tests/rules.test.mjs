@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { ready, ClawWorld } from '../src/claw/world.js'; import { ClawController } from '../src/claw/controller.js';
 import { MACHINES, STATIONS, ITEMS } from '../src/data/catalog.js'; import { RARITY } from '../src/data/rarity.js'; import { MODELS } from '../src/render/models.js';
 import { PULLTAB, averageReturn } from '../src/data/pulltabs.js'; import { printTicket, readTicket, award } from '../src/pulltab/print.js';
-import { draw, drawPart } from '../src/gasha/draw.js'; import { Dispenser } from '../src/gasha/dispenser.js'; import { Store } from '../src/core/store.js'; import { fill, attempt, rng } from './bot.mjs';
+import { draw, drawPart } from '../src/gasha/draw.js'; import { Dispenser } from '../src/gasha/dispenser.js'; import { Store } from '../src/core/store.js'; import { Shelves, SLOTS } from '../src/room/shelves.js'; import { DISPLAYS } from '../src/data/displays.js'; import { COLLECTIONS } from '../src/data/catalog.js'; import { fill, attempt, rng } from './bot.mjs';
 await ready();
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), m }; };
 const D = MACHINES[0];
@@ -85,4 +85,16 @@ test('a ticket pays once, goes in the album, and survives closing the game', () 
 test('counter prizes are new ones first, and there are three frames', () => {
   const s = new Store(mem()); for (let i = 0; i < PULLTAB.trinkets.length; i++) assert.ok(s.collect(award(PULLTAB.trinkets, id => s.count(id), rng(i)).id)); assert.ok(award(PULLTAB.trinkets, id => s.count(id)).id);
   for (const id of ['t-loon', 't-fish', 't-goose', 't-space']) { s.collect(id); s.frame(id); } assert.deepEqual(s.s.frames, ['t-fish', 't-goose', 't-space']); assert.equal(s.frame('t-goose'), false); assert.deepEqual(s.s.frames, ['t-fish', 't-space']);
+});
+
+test('the room never shows more copies than you own, and shelves open as you find things', () => {
+  const s = new Store(mem()), h = new Shelves(s); assert.equal(h.put('prizes', 0, 'loon'), false); s.collect('loon'); s.collect('loon');
+  assert.ok(h.put('prizes', 0, 'loon')); assert.ok(h.put('harbor', 1, 'loon')); assert.equal(h.put('prizes', 1, 'loon'), false); assert.equal(h.move('prizes', 0, 'prizes', 5), false);
+  s.collect('frog'); assert.ok(h.put('prizes', 1, 'frog')); h.favorite('prizes', 0); assert.ok(h.move('prizes', 0, 'prizes', 1)); assert.equal(h.at('prizes', 0).id, 'frog'); assert.deepEqual([h.at('prizes', 1).id, h.at('prizes', 1).fav], ['loon', true]);
+  s.tradeDuplicate('loon'); assert.equal(s.count('loon'), 1); assert.equal(h.shown('loon'), 1); assert.equal(h.spare('loon'), 0); h.clear('prizes', 1); assert.equal(h.shown('loon') + h.spare('loon'), 1);
+});
+test('every cabinet can be filled, every collection has a cabinet, and the room survives closing the game', () => {
+  assert.deepEqual(DISPLAYS.flatMap(d => d.home).sort(), COLLECTIONS.map(c => c.id).sort()); const m = mem(), s = new Store(m), h = new Shelves(s); for (const id of ITEMS.keys()) s.collect(id);
+  for (const d of DISPLAYS) { assert.equal(h.fill(d), Math.min(SLOTS, h.found(d)[1])); assert.equal(h.fill(d), 0); } h.at('prizes', 3).r = 1.5; h.favorite('prizes', 3); const b = new Store(m); assert.deepEqual(b.s.room, s.s.room);
+  m.setItem('the-claw.save', JSON.stringify({ v: 1, items: { loon: 1 }, room: { prizes: [{ id: 'loon', r: 'x' }, { id: 'loon' }, { id: 'nope' }, 7], junk: [{ id: 'loon' }] } })); const c = new Shelves(new Store(m)); assert.deepEqual(c.at('prizes', 0), { id: 'loon', r: 0, fav: false }); assert.equal(c.shown('loon'), 1); assert.equal(c.room.junk, undefined);
 });

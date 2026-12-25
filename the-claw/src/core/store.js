@@ -2,6 +2,7 @@
 import { ITEMS, STATIONS } from '../data/catalog.js';
 import { RARITY } from '../data/rarity.js';
 import { PULLTAB, ticketId } from '../data/pulltabs.js';
+import { cleanRoom } from '../room/shelves.js';
 import { award, readTicket, validTicket } from '../pulltab/print.js';
 const KEY = 'the-claw.save';
 const fresh = () => ({
@@ -13,6 +14,8 @@ const fresh = () => ({
   builds: Object.fromEntries(STATIONS.filter(s => s.build).map(s => [s.id, []])),
   // A bought ticket that is not fully open yet, and the tickets in the three frames.
   pull: { ticket: null }, frames: [],
+  // The collection room: for each cabinet, what stands in each spot, how it is turned, and if it has a star.
+  room: {},
   settings: { volume: 0.7, rumble: true, quality: 'high' },
   stats: { plays: 0, wins: 0, capsules: 0 }, seenHelp: false,
 });
@@ -37,6 +40,7 @@ export class Store {
     s.items = Object.fromEntries(Object.entries(d.items ?? {}).filter(([id, n]) => ITEMS.has(id) && n > 0));
     for (const t of STATIONS) if (t.build) { const p = s.builds[t.id]; s.builds[t.id] = Array.isArray(p) ? t.build.slots.map(q => q.id).filter(id => p.includes(id)) : []; }
     if (!validTicket(s.pull.ticket)) s.pull.ticket = null; s.frames = (Array.isArray(s.frames) ? s.frames : []).filter(id => ITEMS.get(id)?.art && s.items[id]).slice(0, 3);
+    s.room = cleanRoom(s.room, s.items);
     for (const k of ['tickets', 'tokens']) s[k] = Number.isFinite(s[k]) ? Math.max(0, Math.floor(s[k])) : f[k];
     return s;
   }
@@ -49,7 +53,7 @@ export class Store {
   // The house always keeps you playing. Broke means a small gift, not a wait.
   topUp(need) { if (this.s.tickets >= need) return 0; const gift = need + 4 - this.s.tickets; this.s.tickets += gift; this.save(); return gift; }
   collect(id) { const isNew = !this.count(id); this.s.items[id] = this.count(id) + 1; this.save(); return isNew; }
-  tradeDuplicate(id) { if (this.count(id) < 2) return 0; const n = RARITY[ITEMS.get(id).rarity].trade; this.s.items[id]--; this.s.tokens += n; this.save(); return n; }
+  tradeDuplicate(id) { if (this.count(id) < 2) return 0; const n = RARITY[ITEMS.get(id).rarity].trade; this.s.items[id]--; this.s.tokens += n; this.s.room = cleanRoom(this.s.room, this.s.items); this.save(); return n; }
   redeemPrice(id) { const i = ITEMS.get(id); return i.source === 'claw' || i.built ? null : RARITY[i.rarity].redeem; }
   redeem(id) { const p = this.redeemPrice(id); if (p == null || this.count(id) || this.s.tokens < p) return false; this.s.tokens -= p; this.collect(id); return true; }
   // Every tab is open: the ticket goes in the album, and a win pays.

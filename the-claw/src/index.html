@@ -19,6 +19,7 @@
     </nav>
     <div class="top">
       <button data-go="collection">Collection <i id="homeCount"></i></button>
+      <button data-go="room">Room</button>
       <button data-go="settings">Settings</button>
     </div>
   </section>
@@ -57,6 +58,16 @@
   <section id="collection" class="screen split">
     <div class="left"><header><button class="corner" data-act="back">Back</button><div id="tabs"></div></header><div id="grid"></div></div>
     <div class="right"><div class="slot"></div><div class="detail"><p id="cdTag"></p><h2 id="cdName"></h2><p id="cdText"></p><div class="row" id="cdBtns"></div></div></div>
+  </section>
+
+  <section id="room" class="screen">
+    <button class="corner" data-act="back">Leave</button>
+    <button id="rmPrev" class="side nopad" aria-label="Cabinet to the left">‹</button><button id="rmNext" class="side nopad" aria-label="Cabinet to the right">›</button>
+    <div class="shelfbar"><div><p id="rmTag"></p><b id="rmName"></b></div><div class="nopad" id="rmBtns"></div><p id="rmHint"></p></div>
+  </section>
+
+  <section id="picker" class="screen">
+    <div class="drawer"><header><button class="corner" data-act="back">Back</button><h2 id="pkName"></h2></header><div id="pkGrid" class="cells"></div></div>
   </section>
 
   <section id="settings" class="screen">
