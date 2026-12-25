@@ -11,6 +11,7 @@ import { SQUISHIES } from './squishies.js';
 import { KAIJU } from './kaiju.js';
 import { FLIGHT } from './flight.js';
 import { HISTORY } from './history.js';
+import { NORSE } from './norse.js';
 
 export const MODELS = {
   loon({ gold } = {}) {
@@ -373,14 +374,16 @@ export const MODELS = {
   ...SQUISHIES,
   ...KAIJU,
   ...FLIGHT,
-  ...HISTORY,
+  ...NORSE, ...HISTORY,
 };
 
 // Merge parts into one vertex-colored geometry per material kind. Few draw calls, happy phones.
 const cache = new Map();
 export function buildModel(item) {
-  if (cache.has(item.id)) return cache.get(item.id);
-  const parts = MODELS[item.model](item.opts), byMat = new Map(), hulls = [], c = new THREE.Color();
+  if (!cache.has(item.id)) cache.set(item.id, mergeParts(MODELS[item.model](item.opts))); return cache.get(item.id);
+}
+export function mergeParts(parts) {
+  const byMat = new Map(), hulls = [], c = new THREE.Color();
   for (const q of parts) {
     const g = q.geo.index ? q.geo.toNonIndexed() : q.geo;
     if (q.hit) hulls.push(hullPoints(g));
@@ -395,8 +398,7 @@ export function buildModel(item) {
   }
   const meshes = [...byMat].map(([m, list]) => ({ m, geo: mergeGeometries(list) }));
   const box3 = new THREE.Box3(); for (const q of meshes) { q.geo.computeBoundingBox(); box3.union(q.geo.boundingBox); }
-  const out = { meshes, hulls, size: box3.getSize(V()), center: box3.getCenter(V()), minY: box3.min.y };
-  cache.set(item.id, out); return out;
+  return { meshes, hulls, size: box3.getSize(V()), center: box3.getCenter(V()), minY: box3.min.y };
 }
 // Drops a model that will not be shown again, such as one arrangement of the War Table.
 export function forget(id) { const m = cache.get(id); if (!m) return; cache.delete(id); for (const q of m.meshes) q.geo.dispose(); }

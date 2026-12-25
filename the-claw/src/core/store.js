@@ -20,6 +20,8 @@ const fresh = () => ({
   room: {},
   // The War Table: for each formation, the troop on each spot.
   army: {},
+  // Pinball: the best score, games played, and a game that is not over yet.
+  pinball: { best: 0, games: 0, game: null },
   // Per challenge: finished, paid, and the best score. `opened` is the last few pull-tab designs, oldest first.
   challenges: {}, opened: [],
   settings: { volume: 0.7, rumble: true, quality: 'high' },
@@ -37,7 +39,7 @@ export class Store {
   }
   static migrate(d) {
     const f = fresh(); const s = { ...f, ...d };
-    for (const k of ['claw', 'gasha', 'builds', 'pull', 'settings', 'stats']) s[k] = { ...f[k], ...d[k] };
+    for (const k of ['claw', 'gasha', 'builds', 'pull', 'pinball', 'settings', 'stats']) s[k] = { ...f[k], ...d[k] };
     // The first version had one machine and one layout.
     if (s.claw.layout) s.claw.layouts = { northstar: s.claw.layout, ...s.claw.layouts }; delete s.claw.layout;
     // Before there were several stations, the dumpling one was stored flat.

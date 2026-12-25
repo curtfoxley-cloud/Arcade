@@ -3,8 +3,12 @@ import { Input } from './core/input.js';
 import { Audio } from './core/audio.js';
 import { Store } from './core/store.js';
 import { nextPrize, STOCKED } from './claw/stock.js';
+import { PinWorld } from './pinball/world.js';
+import { Rules } from './pinball/rules.js';
+import { pinballMode } from './pinball/pinballMode.js';
+import { PinballView } from './render/pinballView.js';
 import { armyMode } from './army/armyMode.js';
-import { ITEMS, COLLECTIONS, MACHINES, STATIONS, PULLTAB, GROUPS, ARCADE, SPOTS, buildTab } from './data/catalog.js';
+import { ITEMS, COLLECTIONS, MACHINES, STATIONS, PULLTAB, PINBALL, GROUPS, ARCADE, SPOTS, buildTab } from './data/catalog.js';
 import { RARITY, RARITY_ORDER } from './data/rarity.js';
 import { ready, ClawWorld, STEP } from './claw/world.js';
 import { ClawController } from './claw/controller.js';
@@ -43,6 +47,7 @@ async function start() {
   let round = null; const challenges = new Challenges(store);
   const held = () => store.s.gasha[station.id];
   const counter = { view: new CounterView(), x: spotX(PULLTAB.id) }; counter.view.root.position.x = counter.x; view.scene.add(counter.view.root); const hang = () => counter.view.hang(view, store.s.frames); if (store.s.frames.length) hang();
+  const pinWorld = new PinWorld(), pinRules = new Rules(pinWorld), pin = { view: new PinballView(pinWorld, pinRules), x: spotX(PINBALL.id) }; pin.view.root.position.x = pin.x; view.scene.add(pin.view.root);
   view.scene.add(...bays.map(b => b.view.root), ...stalls.map(q => q.view.root));
 
   // ---- Stock the claw machine ----
@@ -68,14 +73,14 @@ async function start() {
   const toast = (msg, ms = 2600) => { $('toast').textContent = msg; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), ms); };
   let lastTix; const purse = s => { $('tix').textContent = s.tickets; $('tok').textContent = s.tokens; if (lastTix != null && s.tickets > lastTix) { const p = $('purse'); p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump'); } lastTix = s.tickets; $('homeCount').textContent = `${Object.keys(s.items).length} of ${ITEMS.size}`; const n = challenges.waiting.length; $('homeReady').hidden = !n; $('homeReady').textContent = `${n} done`; };
   store.listeners.add(purse); purse(store.s);
-  const keyName = { confirm: ['A', 'Space'], back: ['B', 'Esc'], x: ['X', 'C'], y: ['Y', 'V'], move: ['Stick', 'Arrows'], push: ['LB RB LT RT', 'Q E R F'], turn: ['R stick', 'Q / E'] };
+  const keyName = { confirm: ['A', 'Space'], back: ['B', 'Esc'], x: ['X', 'C'], y: ['Y', 'V'], move: ['Stick', 'Arrows'], push: ['LB RB LT RT', 'Q E R F'], turn: ['R stick', 'Q / E'], flip: ['LB RB', '← →'], launch: ['A', 'Space'] };
   const hint = (el, list) => { el.replaceChildren(...list.flatMap(([k, t]) => { const b = document.createElement('kbd'); b.textContent = keyName[k][input.device === 'pad' ? 0 : 1]; return [b, ' ' + t]; })); };
   const btn = (label, fn, cls = '') => { const b = document.createElement('button'); b.textContent = label; b.className = cls; b.onclick = () => { audio.press(); fn(); }; return b; };
   const setTag = (el, item) => { el.textContent = RARITY[item.rarity].name; el.style.color = RARITY[item.rarity].color; };
   const root = $('ui');
   // One card on the home screen for each machine, in floor order.
   // One panel for each type of game, with its machines inside.
-  const spotButton = id => { const m = [...MACHINES, ...STATIONS, PULLTAB].find(q => q.id === id), b = document.createElement('button'), t = document.createElement('b'), u = document.createElement('span'); b.className = 'big'; b.dataset.go = id; b.style.setProperty('--a', m.card[0]); b.style.setProperty('--b2', m.card[1]); t.textContent = m.short; u.textContent = `${m.cost} ticket${m.cost > 1 ? 's' : ''}`; b.append(t, u); return b; };
+  const spotButton = id => { const m = [...MACHINES, ...STATIONS, PULLTAB, PINBALL].find(q => q.id === id), b = document.createElement('button'), t = document.createElement('b'), u = document.createElement('span'); b.className = 'big'; b.dataset.go = id; b.style.setProperty('--a', m.card[0]); b.style.setProperty('--b2', m.card[1]); t.textContent = m.short; u.textContent = `${m.cost} ticket${m.cost > 1 ? 's' : ''}`; b.append(t, u); return b; };
   $('spots').replaceChildren(...GROUPS.map(g => { const box = document.createElement('div'), h = document.createElement('h2'), how = document.createElement('span'), row = document.createElement('div'); box.className = 'group'; box.setAttribute('role', 'group'); box.setAttribute('aria-labelledby', h.id = `grp-${g.id}`); box.style.setProperty('--n', g.ids.length); how.textContent = g.how; h.append(g.name, ' ', how); row.append(...g.ids.map(spotButton)); box.append(h, row); return box; }));
 
   // A model under construction, one loose part of it, and the place where every finished one goes.
@@ -312,17 +317,18 @@ async function start() {
   $('sRumble').onclick = () => { store.update(s => { s.settings.rumble = !s.settings.rumble; }); input.rumbleOn = store.s.settings.rumble; input.rumble(80, 0.6); settings.paint(); };
   $('sQuality').onclick = () => { store.update(s => { s.settings.quality = s.settings.quality === 'high' ? 'low' : 'high'; }); view.setQuality(store.s.settings.quality); settings.paint(); };
   $('sFull').onclick = () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => toast('Full screen is not available here.')); };
-  $('sErase').onclick = () => { if (!armed) { armed = 1; settings.paint(); return; } armed = 0; if (round) { round = null; claw.prizes = []; settings.back = 'home'; } home.told = 0; store.reset(); for (const { disp: d } of stalls) { d.take(); d.unlocked = false; d.turned = 0; } hang(); for (const b of [...bays].reverse()) { use(b); restack(); saveLayout(); } settings.paint(); toast('Save erased. The shelves are bare again.'); };
+  $('sErase').onclick = () => { if (!armed) { armed = 1; settings.paint(); return; } armed = 0; if (round) { round = null; claw.prizes = []; settings.back = 'home'; } home.told = 0; store.reset(); pinRules.over = true; pinWorld.balls.length = 0; pinball.phase = 'ready'; for (const { disp: d } of stalls) { d.take(); d.unlocked = false; d.turned = 0; } hang(); for (const b of [...bays].reverse()) { use(b); restack(); saveLayout(); } settings.paint(); toast('Save erased. The shelves are bare again.'); };
 
   // ---- The collection room ----
   const shelves = new Shelves(store), museum = new Museum(view, shelves); view.scene.add(museum.root);
   const { room, picker } = roomModes({ store, view, input, audio, shelves, museum, go: (...a) => go(...a), btn: (label, fn, cls = '') => { const b = document.createElement('button'); b.textContent = label; b.className = cls; onTap(b, 'pointerup', () => { audio.press(); fn(); }); return b; }, hint, toast, setTag, turnAxis });
 
   const army = armyMode({ store, stage, view, input, audio, go: (...a) => go(...a), btn, hint, toast: (...a) => toast(...a), turnAxis, clock: () => time });
-  const MODES = { army, home, claw, gasha, pull, tear, reveal, collection, settings, room, picker, challenges: chal };
+  const pinball = pinballMode({ store, input, audio, view, pin, world: pinWorld, rules: pinRules, go: (...a) => go(...a), btn, hint, toast: (...a) => toast(...a) });
+  const MODES = { pinball, army, home, claw, gasha, pull, tear, reveal, collection, settings, room, picker, challenges: chal };
 
   // ---- Pointer wiring ----
-  for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => { audio.press(); const t = b.dataset.go; const m = bays.find(q => q.def.id === t), g = stalls.find(q => q.station.id === t); if (m) { use(m); go('claw'); } else if (g) { useStall(g); go('gasha'); } else if (t === PULLTAB.id) go('pull'); else go(t, t === 'collection' ? {} : undefined); };
+  for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => { audio.press(); const t = b.dataset.go; const m = bays.find(q => q.def.id === t), g = stalls.find(q => q.station.id === t); if (m) { use(m); go('claw'); } else if (g) { useStall(g); go('gasha'); } else if (t === PULLTAB.id) go('pull'); else if (t === PINBALL.id) go('pinball'); else go(t, t === 'collection' ? {} : undefined); };
   // Browsers skip `click` for a second finger, and a thumb is often still on the joystick.
   // So these buttons listen to pointer events, and to click only when no pointer made it (detail 0).
   // The browser's own click then lands on whatever the next screen has there, so it is swallowed.
@@ -344,20 +350,20 @@ async function start() {
 
   // Settings from the save, then go.
   const S = store.s.settings; audio.volume = S.volume; input.rumbleOn = S.rumble; if (S.quality !== 'high') view.setQuality(S.quality);
-  addEventListener('visibilitychange', () => { if (document.hidden) { audio.motor(0); if (!ctl.busy) saveLayout(); audio.ctx?.suspend?.(); } else if (audio.ctx) audio.ctx.resume(); });
+  addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === pinball) { pinball.keep(); pinball.wait = 0.8; } audio.motor(0); if (!ctl.busy) saveLayout(); audio.ctx?.suspend?.(); } else if (audio.ctx) audio.ctx.resume(); });
   // Machines far from the camera's target are not drawn. The short wait lets the camera arrive first.
-  let near = 0; const spotNow = () => { const m = mode === reveal ? reveal.back : mode.name; return m === 'claw' || (m === 'challenges' && mode === reveal) ? bay : m === 'gasha' ? stall : m === 'tear' || m === 'pull' ? counter : null; };
+  let near = 0; const spotNow = () => { const m = mode === reveal ? reveal.back : mode.name; return m === 'claw' || (m === 'challenges' && mode === reveal) ? bay : m === 'gasha' ? stall : m === 'tear' || m === 'pull' ? counter : m === 'pinball' ? pin : null; };
   const inRoom = () => mode === room || mode === picker;
-  const cull = dt => { if (inRoom()) { museum.root.visible = true; for (const q of [...bays, ...stalls, counter]) q.view.root.visible = false; return; } museum.root.visible = false; if (mode.world && Math.abs(view.cam.position.x - view.pos.x) > 100) { view.cam.position.copy(view.pos); view.at.copy(view.look); } const spot = spotNow(); near = spot ? near + dt : 0; for (const q of [...bays, ...stalls, counter]) q.view.root.visible = !spot || q === spot || (!(mode === claw && claw.alone) && (near < 0.7 || Math.abs(q.x - spot.x) < 8)); };
+  const cull = dt => { if (inRoom()) { museum.root.visible = true; for (const q of [...bays, ...stalls, counter, pin]) q.view.root.visible = false; return; } museum.root.visible = false; if (mode.world && Math.abs(view.cam.position.x - view.pos.x) > 100) { view.cam.position.copy(view.pos); view.at.copy(view.look); } const spot = spotNow(); near = spot ? near + dt : 0; for (const q of [...bays, ...stalls, counter, pin]) q.view.root.visible = !spot || q === spot || (!(mode === claw && claw.alone) && mode !== pinball && (near < 0.7 || Math.abs(q.x - spot.x) < 8)); };
   const frame = dt => {
     time += dt; input.poll(time * 1000); mode.update(dt, time);
-    if (mode.world) { for (const b of bays) { const on = mode === claw && b === bay; b.view.sync(time, { aiming: on && ['aim', 'lower'].includes(ctl.state), axes: on ? input.axes : { x: 0, y: 0 } }); b.view.chase(time, b.ctl.busy); } for (const q of stalls) q.view.sync(time); }
-    cull(dt); { const s = spotNow(); view.lampsAt(inRoom() ? [museum] : s ? [s.view] : bays.map(b => b.view)); } view.shadows(mode !== claw && mode !== gasha, dt); view.render(dt, { world: !!mode.world, stage: !!mode.stage });
+    if (mode.world) { for (const b of bays) { const on = mode === claw && b === bay; b.view.sync(time, { aiming: on && ['aim', 'lower'].includes(ctl.state), axes: on ? input.axes : { x: 0, y: 0 } }); b.view.chase(time, b.ctl.busy); } for (const q of stalls) q.view.sync(time); if (mode !== pinball && pin.view.root.visible) pin.view.sync(time, dt); }
+    cull(dt); { const s = spotNow(); view.lampsAt(inRoom() ? [museum] : s ? [s.view] : bays.map(b => b.view)); } view.shadows(mode !== claw && mode !== gasha && mode !== pinball, dt); view.render(dt, { world: !!mode.world, stage: !!mode.stage });
   };
   go('home'); view.cam.position.copy(view.pos); view.at.copy(view.look);
   let last = performance.now(), run = true; const loop = n => { if (run) { const dt = Math.min(0.1, (n - last) / 1000); last = n; frame(dt); } requestAnimationFrame(loop); };
   frame(1 / 60); $('boot').classList.add('gone'); requestAnimationFrame(loop);
   // Handle for automated tests and for poking around in the console.
-  globalThis.theClaw = { store, get cw() { return cw; }, get ctl() { return ctl; }, bays, use, stalls, useStall, get disp() { return disp; }, view, stage, input, go, frame, room, shelves, challenges, startRound, get round() { return round; }, pause: v => { run = !v; }, get mode() { return mode.name; } };
+  globalThis.theClaw = { store, get cw() { return cw; }, get ctl() { return ctl; }, bays, use, stalls, useStall, get disp() { return disp; }, view, stage, input, go, frame, room, shelves, challenges, startRound, pinWorld, pinRules, pinball, pin, get round() { return round; }, pause: v => { run = !v; }, get mode() { return mode.name; } };
 }
 start().catch(e => { console.error(e); document.querySelector('#boot p').textContent = 'The arcade could not start. ' + (e?.message ?? e); });

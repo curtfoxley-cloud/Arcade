@@ -35,6 +35,25 @@ export class Audio {
   horn() { for (const [t, len] of [[0, 0.9], [1.05, 0.35], [1.5, 0.35]]) for (const f of [87, 110, 131]) this.tone(f, { t, len, gain: 0.13, type: 'sawtooth', to: f * 0.97 }); }
   flyby() { this.hiss({ len: 1.5, f: 300, to: 1500, q: 0.9, gain: 0.3 }); this.tone(92, { len: 0.8, to: 150, gain: 0.14, type: 'sawtooth' }); this.tone(150, { t: 0.8, len: 0.9, to: 70, gain: 0.14, type: 'sawtooth' }); }
   drumroll() { for (let i = 0; i < 14; i++) this.hiss({ t: i * 0.055, len: 0.05, f: 900, q: 0.8, gain: 0.1 + i * 0.012 }); this.tone(110, { t: 0.8, len: 0.3, to: 70, gain: 0.35 }); }
+  // Pinball. Hits climb a five-note scale, so a run of them turns into a tune.
+  note(i) { const s = [0, 2, 4, 7, 9]; return 392 * 2 ** ((s[i % 5] + 12 * Math.floor(i / 5)) / 12); }
+  flip() { this.tone(170, { len: 0.045, to: 90, gain: 0.22, type: 'square' }); this.hiss({ len: 0.025, f: 1900, gain: 0.2 }); }
+  bat(v) { this.tone(240, { len: 0.06, to: 120, gain: Math.min(0.3, v * 0.012) }); this.hiss({ len: 0.03, f: 2400, gain: Math.min(0.25, v * 0.01) }); }
+  tick(v) { this.hiss({ len: 0.02, f: 2900, q: 3, gain: Math.min(0.14, v * 0.006) }); }
+  shield(i) { const f = this.note(i); this.tone(f, { len: 0.2, gain: 0.2 }); this.tone(f * 2.01, { len: 0.12, gain: 0.08, type: 'square' }); this.tone(120, { len: 0.09, to: 55, gain: 0.35 }); this.hiss({ len: 0.04, f: 3200, gain: 0.2 }); }
+  sling() { this.tone(300, { len: 0.08, to: 520, gain: 0.16, type: 'square' }); this.hiss({ len: 0.03, f: 1500, gain: 0.2 }); }
+  hissy(i) { this.hiss({ len: 0.18, f: 3600, to: 5600, q: 2, gain: 0.22 }); this.tone(this.note(i) / 2, { len: 0.16, to: this.note(i) / 3, gain: 0.2, type: 'sawtooth' }); }
+  knock(n) { this.tone(190 + n * 45, { len: 0.09, to: 120, gain: 0.35 }); this.hiss({ len: 0.05, f: 800, gain: 0.3 }); this.tone(this.note(n + 2), { t: 0.05, len: 0.18, gain: 0.13 }); }
+  anvil(n) { for (const [k, g] of [[1, 0.16], [2.76, 0.09], [5.4, 0.05]]) this.tone((520 + n * 70) * k, { len: 0.45, gain: g, type: 'sine' }); this.hiss({ len: 0.03, f: 5000, gain: 0.25 }); }
+  chime(i) { this.tone(this.note(5 + i * 2), { len: 0.35, gain: 0.15, type: 'sine' }); }
+  whirl() { for (let i = 0; i < 6; i++) this.hiss({ t: i * 0.045, len: 0.025, f: 2100 + i * 160, q: 5, gain: 0.22 }); }
+  climb() { this.tone(260, { len: 0.4, to: 700, gain: 0.1, type: 'sine' }); }
+  rainbow(c = 1) { for (let i = 0; i < 6; i++) this.tone(this.note(i + c * 2), { t: i * 0.05, len: 0.22, gain: 0.13 }); }
+  swoosh(c = 1) { this.hiss({ len: 0.32, f: 500, to: 3200, q: 1.1, gain: 0.25 }); this.tone(this.note(c + 4), { t: 0.1, len: 0.25, gain: 0.12 }); }
+  horn2() { for (const f of [98, 147, 196]) { this.tone(f, { len: 0.28, gain: 0.12, type: 'sawtooth' }); this.tone(f * 1.335, { t: 0.26, len: 0.7, gain: 0.13, type: 'sawtooth' }); } }
+  jackpot() { for (let i = 0; i < 12; i++) this.tone(this.note(i + 3), { t: i * 0.045, len: 0.2, gain: 0.13, type: i % 2 ? 'square' : 'triangle' }); this.tone(90, { len: 0.6, to: 45, gain: 0.45 }); for (let i = 0; i < 5; i++) this.hiss({ t: 0.5 + i * 0.07, len: 0.06, f: 4200 + i * 300, gain: 0.16 }); }
+  drums(i) { const k = [1, 0, 0.5, 0.7, 1, 0, 0.7, 0.5][i]; if (k) { this.tone(i % 4 ? 105 : 78, { len: 0.16, to: 44, gain: 0.34 * k }); this.hiss({ len: 0.04, f: 380, gain: 0.16 * k }); } }
+  sink() { this.tone(330, { len: 0.7, to: 82, gain: 0.2 }); this.tone(220, { t: 0.12, len: 0.8, to: 55, gain: 0.16, type: 'sawtooth' }); }
   bell() { for (const [f, g] of [[440, 0.16], [886, 0.07], [1322, 0.04]]) this.tone(f, { len: 2.4, gain: g, type: 'sine' }); }
   rip() { this.hiss({ len: 0.05, f: 3400, to: 2400, q: 1.5, gain: 0.3 }); }
   tear() { this.hiss({ len: 0.2, f: 2600, to: 5200, q: 1.2, gain: 0.4 }); }

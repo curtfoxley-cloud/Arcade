@@ -42,3 +42,7 @@ An offline arcade collection game. Win prizes from two claw machines with real p
 - `node tests/bot.mjs 6` reports the win rate of a simple bot. `SMART=1` makes it pick easier targets. `M=1` plays The Ice Shack.
 - `node tests/singles.mjs` checks that every prize can be picked up.
 - `node tests/e2e.mjs <chromium path>` drives the built game with a fake gamepad, touch, and keyboard.
+
+## Pinball
+
+`src/pinball/table.js` is the layout. `world.js` is the ball physics: 1,000 steps a second and no random numbers. `rules.js` keeps the score, and `src/data/pinball.js` holds the points, sagas, prizes, and ticket payouts. `node tests/pinbot.mjs 12 0.7` plays twelve games with a middling player and prints the scores.
