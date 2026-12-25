@@ -5,10 +5,11 @@ const LANES = ['lane0', 'lane1', 'lane2'], row = n => Array(n).fill(false);
 
 export class Rules {
   constructor(world) { this.w = world; this.notes = []; this.feats = new Set(); this.over = true; this.reset(); }
-  reset() { Object.assign(this, { score: 0, ball: 1, lanes: row(3), drops: row(4), hammers: row(4), bonusX: 1, hits: 0, valkyrie: false, combo: 0, comboT: 0, hot: 0, bites: 0, ragnaroks: 0, battle: false, jackpots: 0, saga: null, done: [], nextSaga: 0, saveT: 0, saves: 0, skill: null, orbitT: 0, orbitFrom: null, dropsT: 0, bonus: null, tilt: 0, tilted: false, played: 0, valhallas: 0 }); }
-  start() { this.reset(); this.over = false; this.feats = new Set(); this.w.balls.length = 0; this.w.hall = null; this.w.events.length = 0; this.w.raise(); this.serve(); }
+  reset() { Object.assign(this, { score: 0, ball: 1, lanes: row(3), drops: row(4), hammers: row(4), bonusX: 1, hits: 0, valkyrie: false, combo: 0, comboT: 0, hot: 0, bites: 0, ragnaroks: 0, battle: false, jackpots: 0, saga: null, done: [], nextSaga: 0, calm: false, saveT: 0, saves: 0, skill: null, orbitT: 0, orbitFrom: null, dropsT: 0, bonus: null, tilt: 0, tilted: false, played: 0, valhallas: 0 }); }
+  // A calm game has no saga clock and no tilt, and the last ball always comes back. It never ends and never pays.
+  start(calm = false) { this.reset(); this.calm = calm; this.over = false; this.feats = new Set(); this.w.balls.length = 0; this.w.hall = null; this.w.events.length = 0; this.w.raise(); this.serve(); }
   // What to keep when the game closes. A ball in play goes back to the plunger.
-  save() { const { score, ball, lanes, drops, hammers, bonusX, valkyrie, bites, ragnaroks, done, nextSaga, valhallas } = this; return { score, ball, lanes, drops, hammers, bonusX, valkyrie, bites, ragnaroks, done, nextSaga, valhallas }; }
+  save() { const { calm, score, ball, lanes, drops, hammers, bonusX, valkyrie, bites, ragnaroks, done, nextSaga, valhallas } = this; return { calm, score, ball, lanes, drops, hammers, bonusX, valkyrie, bites, ragnaroks, done, nextSaga, valhallas }; }
   resume(d) { this.start(); Object.assign(this, structuredClone(d)); this.w.drops.forEach((q, i) => { q.up = !this.drops[i]; }); this.serve(); }
   serve() { this.w.balls.length = 0; this.w.hall = null; this.w.serve(); this.skill = (this.ball + this.done.length) % 3; this.hits = 0; this.tilt = 0; this.tilted = false; this.fresh = true; this.saveT = 0; this.note('ball', { n: this.ball }); }
   note(type, o = {}) { this.notes.push({ type, ...o }); }
@@ -19,10 +20,10 @@ export class Rules {
   // Flippers also move the lit top lanes, so you can finish a set.
   shift(d) { this.lanes = this.lanes.map((_, i) => this.lanes[(i - d + 3) % 3]); if (this.fresh) this.skill = (this.skill + d + 3) % 3; }
   // Three quick nudges and the table gives up on you until the next ball.
-  nudge(dx) { if (this.tilted || this.over) return; this.w.nudge(dx); this.tilt += 1; if (this.tilt > 2.6) { this.tilted = true; for (const f of this.w.flippers) f.on = false; this.note('tilt'); } else this.note('nudge', { warn: this.tilt > 1.7 }); }
+  nudge(dx) { if (this.tilted || this.over) return; this.w.nudge(dx); if (this.calm) { this.note('nudge', {}); return; } this.tilt += 1; if (this.tilt > 2.6) { this.tilted = true; for (const f of this.w.flippers) f.on = false; this.note('tilt'); } else this.note('nudge', { warn: this.tilt > 1.7 }); }
   update(dt) {
     const ev = this.w.events; this.w.events = []; if (this.over) return; this.hot = Math.max(0, this.hot - dt); this.tilt = Math.max(0, this.tilt - dt * 0.35); this.orbitT -= dt;
-    if (this.comboT > 0 && (this.comboT -= dt) <= 0) this.combo = 0; if (!this.fresh && !this.bonus && !this.w.hall) { this.saveT -= dt; if (this.saga && (this.saga.t -= dt) <= 0) { this.note('sagaLost', { name: this.saga.def.name }); this.saga = null; } }
+    if (this.comboT > 0 && (this.comboT -= dt) <= 0) this.combo = 0; if (!this.fresh && !this.bonus && !this.w.hall) { this.saveT -= dt; if (this.saga && !this.calm && (this.saga.t -= dt) <= 0) { this.note('sagaLost', { name: this.saga.def.name }); this.saga = null; } }
     if (this.dropsT > 0 && (this.dropsT -= dt) <= 0) { this.drops = row(4); this.w.raise(); this.note('raise'); }
     if (this.bonus && (this.bonus.t -= dt) <= 0) this.nextBall();
     for (const e of ev) { this.note('raw', { e }); if (e.type === 'drain') this.drain(e); else if (!this.tilted && !this.bonus) this.hit(e); }
@@ -59,6 +60,7 @@ export class Rules {
     if (this.done.length >= P.sagas.length) { this.done = []; this.valhallas++; this.add(P.points.valhalla, e, 'valhalla'); this.feat('valhalla'); }
   }
   drain() {
+    if (this.calm) { if (this.battle && this.w.balls.length < 2) { this.battle = false; this.jackpots = 0; this.note('battleOver'); } if (!this.w.balls.length) { this.combo = this.comboT = 0; this.back(); this.note('saved'); } return; }
     if (!this.tilted && this.saveT > 0) { this.saves++; this.back(); this.note('saved'); return; }
     if (!this.tilted && this.valkyrie && !this.w.balls.length) { this.valkyrie = false; this.saveT = 4; this.back(); this.note('valkyrie'); return; }
     if (this.w.balls.length === 1 && this.battle) { this.battle = false; this.jackpots = 0; this.note('battleOver'); }

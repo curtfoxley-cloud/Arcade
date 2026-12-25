@@ -13,6 +13,8 @@ const fresh = () => ({
   // Collection marks already paid, paid plays since the last dropped tickets, and the tickets on the carpet.
   marks: {}, sincedrop: 0, floor: [],
   tickets: 15, tokens: 0, items: {},
+  // Zen Mode: plays are free, and wins still pay.
+  zen: false,
   claw: { layouts: {}, inPlay: 0, stocked: 0 },
   // Per station: a paid turn not used yet, and a capsule not opened yet.
   gasha: Object.fromEntries(STATIONS.map(s => [s.id, { credit: false, capsule: null }])),
@@ -28,7 +30,7 @@ const fresh = () => ({
   pinball: { best: 0, games: 0, game: null },
   // Per challenge: finished, paid, and the best score. `opened` is the last few pull-tab designs, oldest first.
   challenges: {}, opened: [],
-  settings: { volume: 0.7, rumble: true, quality: 'auto' },
+  settings: { volume: 0.7, rumble: true, quality: 'auto', music: true },
   stats: { plays: 0, wins: 0, capsules: 0, squeezes: 0, stomps: 0 }, seenHelp: false, seenPush: false,
 });
 
@@ -58,6 +60,7 @@ export class Store {
     if (!validTicket(s.pull.ticket)) s.pull.ticket = null; s.frames = (Array.isArray(s.frames) ? s.frames : []).filter(id => ITEMS.get(id)?.art && s.items[id]).slice(0, 3);
     s.room = cleanRoom(s.room, s.items); s.army = cleanArmy(s.army, s.items); s.challenges = cleanChallenges(s.challenges); s.opened = (Array.isArray(s.opened) ? s.opened : []).filter(id => PULLTAB.designs.some(q => q.id === id)).slice(-10);
     for (const k of ['tickets', 'tokens']) s[k] = Number.isFinite(s[k]) ? Math.max(0, Math.floor(s[k])) : f[k];
+    s.zen = s.zen === true; if (!s.zen && s.pinball.game?.calm) s.pinball.game = null;
     return s;
   }
   save() { try { this.storage?.setItem(KEY, JSON.stringify(this.s)); } catch (e) { this.persistent = false; } for (const f of this.listeners) f(this.s); }
@@ -65,9 +68,11 @@ export class Store {
   reset() { const { settings } = this.s; this.s = { ...fresh(), settings }; this.save(); }
 
   count(id) { return this.s.items[id] ?? 0; }
-  spend(n) { if (this.s.tickets < n) return false; this.s.tickets -= n; this.save(); return true; }
+  // Turning Zen off ends an endless pinball game, because it can never pay.
+  setZen(on) { this.s.zen = on; if (!on && this.s.pinball.game?.calm) this.s.pinball.game = null; this.save(); }
+  spend(n) { if (this.s.zen) return true; if (this.s.tickets < n) return false; this.s.tickets -= n; this.save(); return true; }
   // The house always keeps you playing. Broke means a small gift, not a wait.
-  topUp(need) { if (this.s.tickets >= need) return 0; const gift = need + 4 - this.s.tickets; this.s.tickets += gift; this.save(); return gift; }
+  topUp(need) { if (this.s.zen || this.s.tickets >= need) return 0; const gift = need + 4 - this.s.tickets; this.s.tickets += gift; this.save(); return gift; }
   collect(id) { const isNew = !this.count(id); this.s.items[id] = this.count(id) + 1; this.save(); return isNew; }
   tradeDuplicate(id) { if (this.count(id) < 2) return 0; const n = RARITY[ITEMS.get(id).rarity].trade; this.s.items[id]--; this.s.tokens += n; this.s.room = cleanRoom(this.s.room, this.s.items); this.s.army = cleanArmy(this.s.army, this.s.items); this.save(); return n; }
   // Printed pull-tab tickets stay in the album. Everything else has a buyer.

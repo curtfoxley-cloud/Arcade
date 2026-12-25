@@ -2,6 +2,8 @@
 
 An offline arcade collection game. Win prizes from two claw machines with real physics, spend tickets at eleven gashapon stations, squish the soft ones, stomp the monsters, tap the cute figures for a reaction, build ships, aircraft, and robots from the parts you find, set up an army on the War Table, tear open pull-tab tickets, put it all on show in the collection room, and take on challenges.
 
+Zen Mode makes every play free, and takes away clocks, tilt, and lost pinballs. It uses the same collection and the same claw physics. Wins still pay tickets, except in endless pinball. The switch is `toggleZen` in `src/main.js`, and the price rule is `Store.spend`.
+
 ## Play
 
 `npm install && npm run build` writes one file, `dist/index.html`. Open it in any modern browser. It needs no server and no internet.

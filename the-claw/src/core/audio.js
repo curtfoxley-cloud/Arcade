@@ -24,6 +24,16 @@ export class Audio {
     if (!this.ctx) return; const c = this.ctx, s = c.currentTime + t, n = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); n.buffer = this.noise; b.type = 'bandpass'; b.Q.value = q;
     b.frequency.setValueAtTime(f, s); b.frequency.exponentialRampToValueAtTime(to, s + len); g.gain.setValueAtTime(gain, s); g.gain.exponentialRampToValueAtTime(0.0001, s + len); n.connect(b).connect(g).connect(this.out); n.start(s, Math.random() * 0.5); n.stop(s + len);
   }
+  // Zen Mode music: slow chords, and now and then one soft note on top. Written as it plays, so it never loops.
+  // Call it every frame. It writes the next chord shortly before the last one fades.
+  music(on) {
+    if (!this.ctx || this.ctx.state !== 'running') return; const c = this.ctx, now = c.currentTime;
+    if (!this.band) { this.band = c.createGain(); this.band.gain.value = 0; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1500; this.band.connect(f).connect(this.out); this.next = 0; this.bar = 0; }
+    if (on !== this.playing) { this.playing = on; this.band.gain.setTargetAtTime(on ? 1 : 0, now, on ? 1.2 : 0.4); if (on) this.next = now + 0.1; } if (!on || now < this.next - 0.3) return;
+    const at = Math.max(now + 0.05, this.next), chord = [[130.8, 196, 329.6, 493.9], [110, 164.8, 261.6, 392], [87.3, 174.6, 261.6, 329.6], [98, 146.8, 293.7, 440]][this.bar++ % 4]; this.next = at + 6;
+    chord.forEach((f, i) => this.#swell(f, at + i * 0.12, 7.6, i ? 0.034 : 0.06, 2.2)); const scale = [523.3, 587.3, 659.3, 784, 880, 1046.5]; for (let i = 0; i < 4; i++) if (Math.random() < 0.55) this.#swell(scale[Math.floor(Math.random() * 6)], at + 1 + i * 1.25, 2.6, 0.03, 0.03);
+  }
+  #swell(f, t, len, gain, rise) { const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + rise); g.gain.setTargetAtTime(0, t + rise, (len - rise) / 4); o.connect(g).connect(this.band); o.start(t); o.stop(t + len); }
   ui() { this.tone(520, { len: 0.05, gain: 0.07 }); }
   press() { this.tone(300, { len: 0.08, gain: 0.16, to: 220, type: 'square' }); }
   coin() { this.tone(1250, { len: 0.09, gain: 0.12 }); this.tone(1680, { t: 0.07, len: 0.22, gain: 0.12 }); }

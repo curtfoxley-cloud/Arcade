@@ -249,3 +249,19 @@ test('Do Not Open: every incident can be finished, pays once, and copies no lice
   for (const i of st.items) { assert.ok(i.gag.length <= 24 && i.text.length <= 70, i.id); assert.ok(!/umbrella|raccoon|wesker|nemesis|tyrant|licker|leon|virus|herb/i.test(i.name + i.text), i.id); }
   const f = CASES.files[0], t = s.s.tickets; f.clues.slice(1).forEach(c => s.collect(c)); assert.equal(fileReport(s, f), 0, 'filed with a clue missing'); s.collect(f.clues[0]); assert.ok(foundIn(s, f).every(Boolean)); assert.equal(fileReport(s, f), 15); assert.equal(fileReport(s, f), 0); assert.equal(s.s.tickets, t + 15); assert.equal(new Store(m).count(f.id), 1);
 });
+test('Zen Mode: plays are free, wins still pay, and the regular prices come back', async () => {
+  const m = mem(), s = new Store(m), t = s.s.tickets; s.setZen(true); assert.equal(s.spend(999), true); assert.equal(s.s.tickets, t); assert.equal(s.topUp(99), 0); s.discover(STATIONS[0].items[0].id); assert.ok(s.s.tickets > t); assert.equal(new Store(m).s.zen, true, 'Zen was not saved');
+  const n = s.s.tickets; s.s.pinball.game = { calm: true, score: 5 }; s.setZen(false); assert.equal(s.s.pinball.game, null, 'an endless game came along'); assert.equal(s.spend(1), true); assert.equal(s.s.tickets, n - 1); assert.equal(s.spend(9999), false);
+  const old = mem(); old.setItem('the-claw.save', JSON.stringify({ v: 1, tickets: 7, items: {} })); assert.equal(new Store(old).s.zen, false); assert.equal(new Store(old).s.settings.music, true);
+});
+test('Zen Mode: pushes still move the prizes the same way, and the machine never locks', async () => {
+  const { Nudge } = await import('../src/claw/nudge.js'), run = calm => { const n = new Nudge(), path = []; n.calm = calm; n.push({ x: 1, z: 0 }); for (let i = 0; i < 200; i++) { n.step(1 / 120); path.push(n.gravity(18)); } return { n, path }; }, a = run(false), b = run(true); assert.deepEqual(a.path, b.path); assert.ok(a.n.heat > 0); assert.equal(b.n.heat, 0);
+  for (let k = 0; k < 12; k++) { assert.ok(b.n.push({ x: 1, z: 0 })); for (let i = 0; i < 400 && b.n.active; i++) b.n.step(1 / 120); } assert.equal(b.n.locked, false);
+});
+test('Zen pinball: every ball comes back, sagas have no clock, and the table never tilts', async () => {
+  const { Rules } = await import('../src/pinball/rules.js'), { PinWorld } = await import('../src/pinball/world.js'), w = new PinWorld(), r = new Rules(w); r.start(true); r.saga = { def: { name: 'x', on: [], count: 2, time: 9 }, have: 0, t: 9 }; r.fresh = false;
+  for (let i = 0; i < 9; i++) { w.balls.length = 0; w.events.push({ type: 'drain' }); r.update(1 / 60); assert.equal(w.balls.length, 1); assert.equal(r.over, false); } for (let i = 0; i < 1200; i++) r.update(1 / 60); assert.equal(r.saga.t, 9); for (let i = 0; i < 9; i++) r.nudge(1); assert.equal(r.tilted, false);
+  // More than one ball: the extras drain away and the battle ends.
+  r.battle = true; w.balls.length = 0; w.serve(); w.serve(); w.events.push({ type: 'drain' }); r.update(1 / 60); assert.equal(r.battle, true); w.balls.pop(); w.events.push({ type: 'drain' }); r.update(1 / 60); assert.equal(r.battle, false); assert.equal(w.balls.length, 1);
+  const kept = r.save(), q = new Rules(new PinWorld()); q.resume(kept); assert.equal(q.calm, true); q.start(); assert.equal(q.calm, false); assert.equal(kept.calm, true);
+});

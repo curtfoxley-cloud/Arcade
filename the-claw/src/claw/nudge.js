@@ -11,14 +11,15 @@ export const PUSH = {
   cost: 34, holdCost: 18, cool: 16, // The tilt meter, in percent: per push, per second held, and cooling per second.
 };
 export class Nudge {
-  constructor() { this.onEvent = () => {}; this.reset(); this.heat = 0; this.locked = false; }
+  constructor() { this.onEvent = () => {}; this.reset(); this.heat = 0; this.calm = false; this.locked = false; }
   reset() { this.phase = 'rest'; this.dir = { x: 0, z: 0 }; this.a = 0; this.v = 0; this.acc = 0; this.t = 0; this.want = null; }
   get active() { return this.phase !== 'rest'; }
   // dir is a unit step: x is right, z is toward the player. Returns false if the machine will not move now.
   push(dir) { if (this.locked) { this.onEvent('locked'); return false; } if (this.active) return false; this.dir = dir; this.want = null; this.phase = 'tip'; this.v = this.a = 0; this.#warm(PUSH.cost); this.onEvent('push'); return true; }
   // Called every frame with the direction being held, or null.
   hold(dir) { this.want = dir && dir.x === this.dir.x && dir.z === this.dir.z ? dir : null; }
-  #warm(n) { this.heat = Math.min(100, this.heat + n); if (this.heat >= 100 && !this.locked) { this.locked = true; this.onEvent('tilt'); } }
+  // Zen Mode sets `calm`: pushes move the prizes just the same, and the meter stays at zero.
+  #warm(n) { if (this.calm) return; this.heat = Math.min(100, this.heat + n); if (this.heat >= 100 && !this.locked) { this.locked = true; this.onEvent('tilt'); } }
   step(dt) {
     const p = PUSH; let acc = 0;
     if (this.phase === 'tip') { acc = p.tipAccel; if (this.a >= p.tip) { this.phase = 'stop'; this.onEvent('thump'); } }

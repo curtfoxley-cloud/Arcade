@@ -135,3 +135,6 @@ input[type=range]{accent-color:var(--must);height:36px;width:100%;margin:0;touch
 @media(min-aspect-ratio:1/1) and (max-height:480px){#pinball.playing.on~#toast{top:calc(var(--t) + 146px);max-width:22vw;font-size:13px}}
 #shout{position:absolute;transform:translate(-50%,-50%) rotate(-5deg);pointer-events:none;opacity:0;z-index:8;transition:opacity .2s}#shout.on{opacity:1;animation:shout .32s cubic-bezier(.2,1.9,.4,1)}#shout b{display:block;font:400 clamp(17px,2.6vw,27px)/1.1 Shrikhand,serif;color:#2a1c26;background:#fffdf6;border:3px solid #2a1c26;border-radius:50%/60%;padding:13px 24px;max-width:min(330px,44vw);text-align:center;box-shadow:4px 5px 0 #f0668f}@keyframes shout{0%{transform:translate(-50%,-10%) rotate(9deg) scale(.2)}}
 @media(prefers-reduced-motion:reduce){#shout.on{animation:none}}
+
+#home .top button[aria-pressed=true]{background:#5d7fc4;color:#fff;box-shadow:0 4px 0 #35508a}.zen #home h1{color:#eaf0ff;text-shadow:0 0 8px #7fa0ff,0 0 26px #5d7fff}
+@media(max-height:480px) and (min-aspect-ratio:1/1){#home .top{flex-wrap:wrap;right:calc(var(--r) + 236px);gap:8px}}

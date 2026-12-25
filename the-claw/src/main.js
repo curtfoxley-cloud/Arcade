@@ -88,8 +88,14 @@ async function start() {
   const root = $('ui');
   // One card on the home screen for each machine, in floor order.
   // One panel for each type of game, with its machines inside.
-  const spotButton = id => { const m = [...MACHINES, ...STATIONS, PULLTAB, PINBALL].find(q => q.id === id), b = document.createElement('button'), t = document.createElement('b'), u = document.createElement('span'); b.className = 'big'; b.dataset.go = id; b.style.setProperty('--a', m.card[0]); b.style.setProperty('--b2', m.card[1]); t.textContent = m.short; u.textContent = `${m.cost} ticket${m.cost > 1 ? 's' : ''}`; b.append(t, u); return b; };
+  const spotButton = id => { const m = [...MACHINES, ...STATIONS, PULLTAB, PINBALL].find(q => q.id === id), b = document.createElement('button'), t = document.createElement('b'), u = document.createElement('span'); b.className = 'big'; b.dataset.go = id; b.style.setProperty('--a', m.card[0]); b.style.setProperty('--b2', m.card[1]); t.textContent = m.short; u.dataset.cost = m.cost; b.append(t, u); return b; };
   $('spots').replaceChildren(...GROUPS.map(g => { const box = document.createElement('div'), h = document.createElement('h2'), how = document.createElement('span'), row = document.createElement('div'); box.className = 'group'; box.setAttribute('role', 'group'); box.setAttribute('aria-labelledby', h.id = `grp-${g.id}`); box.style.setProperty('--n', g.ids.length); how.textContent = g.how; h.append(g.name, ' ', how); row.append(...g.ids.map(spotButton)); box.append(h, row); return box; }));
+
+  // Zen Mode: free plays, no clocks, no tilt, evening light, and soft music. The collection is the same one.
+  const fee = n => store.s.zen ? 'Free' : `${n} ticket${n > 1 ? 's' : ''}`;
+  const setMood = () => { const z = store.s.zen; root.classList.toggle('zen', z); view.evening = z ? 1 : 0; for (const b of bays) { b.cw.nudge.calm = z; if (z) { b.cw.nudge.heat = 0; b.cw.nudge.locked = false; } } $('homeZen').setAttribute('aria-pressed', z); $('homeZen').textContent = z ? 'Zen: on' : 'Zen'; document.querySelector('[data-go=challenges]').hidden = z; for (const u of document.querySelectorAll('#spots [data-cost]')) u.textContent = fee(+u.dataset.cost); };
+  const toggleZen = () => { store.setZen(!store.s.zen); if (!store.s.zen && pinRules.calm) { pinRules.over = true; pinWorld.balls.length = 0; } setMood(); toast(store.s.zen ? 'Zen Mode. Every play is free, and nothing is on a clock.' : 'Back to the regular arcade. Plays cost tickets again.', 3200); };
+  $('homeZen').onclick = () => { audio.chime(1); toggleZen(); };
 
   // A model under construction, one loose part of it, and the place where every finished one goes.
   const partial = (st, m) => { const have = store.s.builds[st.id]; return { ...ITEMS.get(m.id), id: [m.id, ...have].join('+'), opts: { ...m.opts, have } }; };
@@ -112,7 +118,7 @@ async function start() {
   // ---- Modes ----
   const home = { name: 'home', id: 'home', menu: true, world: true, focus: 'claw',
     enter() {
-      this.frame(); this.litter(); const news = [], day = store.daily(), marks = store.payMarks(), n = challenges.waiting.length; if (late.length) news.push(`Landed while you were out: ${late.splice(0).join(', ')}. It is in your collection.`);
+      this.frame(); this.litter(); const news = [], day = store.daily(), marks = store.payMarks(), n = store.s.zen ? this.told ?? 0 : challenges.waiting.length; if (late.length) news.push(`Landed while you were out: ${late.splice(0).join(', ')}. It is in your collection.`);
       if (marks.length === 1) news.push(`${marks[0].name}: ${marks[0].label} found. +${marks[0].tickets} tickets.`); else if (marks.length) news.push(`${marks.length} collection goals reached. +${marks.reduce((a, m) => a + m.tickets, 0)} tickets.`);
       if (day) news.push(`Good to see you. Here are ${day} tickets for today.`); if (n > (this.told ?? 0)) news.push(n > 1 ? `${n} challenges are done. Your tickets are waiting in Challenges.` : `Challenge done: ${challenges.waiting[0].name}. Your tickets are waiting in Challenges.`);
       this.told = n; if (news.length) { toast(news.slice(0, 3).join(' '), 2200 + news.length * 1500); if (day || marks.length) audio.coin(); }
@@ -127,7 +133,7 @@ async function start() {
 
   const PUSHES = { lb: [-1, 0], rb: [1, 0], lt: [0, -1], rt: [0, 1] };
   const claw = { name: 'claw', id: 'claw', world: true, acc: 0, yaw: 0, goal: 0, result: [], pitch: 0,
-    enter() { $('claw').classList.toggle('round', !!round); $('roundBar').hidden = !round; $('clawX').textContent = round ? 'Start over' : 'Prizes'; if (round) { this.hints(); this.bar(); return; } $('clawName').textContent = def.name; const n = def.pool.filter(i => store.count(i)).length; $('clawInfo').textContent = `${def.cost} ticket a play\nGrip ${'●'.repeat(def.gripRating)}${'○'.repeat(5 - def.gripRating)}, always\n${n} of ${def.pool.length} prizes found`; this.hints(); this.gift(); if (!store.s.seenHelp) { store.update(s => { s.seenHelp = true; }); toast('Line up the ring over a prize, then lower. The red chute is yours.', 5200); } },
+    enter() { $('claw').classList.toggle('round', !!round); $('roundBar').hidden = !round; $('clawX').textContent = round ? 'Start over' : 'Prizes'; if (round) { this.hints(); this.bar(); return; } $('clawName').textContent = def.name; const n = def.pool.filter(i => store.count(i)).length; $('clawInfo').textContent = `${store.s.zen ? 'Free plays' : `${def.cost} ticket a play`}\nGrip ${'●'.repeat(def.gripRating)}${'○'.repeat(5 - def.gripRating)}, always\n${n} of ${def.pool.length} prizes found`; this.hints(); this.gift(); if (!store.s.seenHelp) { store.update(s => { s.seenHelp = true; }); toast('Line up the ring over a prize, then lower. The red chute is yours.', 5200); } },
     exit() { audio.motor(0); cw.nudge.hold(null); $('tilt').hidden = true; this.showAll(true); input.touch.x = input.touch.y = 0; this.goal = 0; saveLayout(); },
     // From the side, the neighbors would block the view.
     showAll(on) { this.alone = !on; },
@@ -146,7 +152,7 @@ async function start() {
       if (a === 'confirm') {
         if (ctl.state === 'lower') { ctl.grab(); audio.press(); return; } if (ctl.busy) return;
         if (ctl.overChute) { toast('That is the chute. Move over a prize first.'); return; }
-        this.gift(); if (!store.spend(def.cost)) return; store.update(s => { s.claw.inPlay = def.cost; s.stats.plays++; }); store.played(def.id); round?.play(); if (round) this.bar(); this.result = []; pressed($('dropBtn')); audio.press(); ctl.lower();
+        this.gift(); if (!store.spend(def.cost)) return; store.update(s => { s.claw.inPlay = s.zen ? 0 : def.cost; s.stats.plays++; }); store.played(def.id); round?.play(); if (round) this.bar(); this.result = []; pressed($('dropBtn')); audio.press(); ctl.lower();
       } else if (a === 'y') this.goal = this.goal ? 0 : 1.25; else if (ctl.busy) { if (a === 'back' || a === 'x' || a === 'menu') toast('The claw is working. One second.', 1200); }
       else if (round && a === 'back') { const id = round.def.id, queue = this.prizes ?? []; this.prizes = []; this.settle = 0; endRound(); if (queue.length) go('reveal', { queue, back: 'challenges', arg: { id } }); else go('challenges', { id }); }
       else if (round && a === 'x') { const d = round.def; this.settle = 0; startRound(d); this.bar(); toast('Fresh start. The prizes are back in place.', 1800); }
@@ -188,7 +194,7 @@ async function start() {
     // Some stations have a second screen, where things are put together.
     get side() { return station.build ? { name: station.build.name, open: () => go('collection', { tab: buildTab(station) }) } : station.army ? { name: station.army.name, open: () => go('army') } : station.cases ? { name: station.cases.name, open: () => go('cases') } : null; },
     get phase() { return held().capsule ? (disp.landed ? 'open' : 'falling') : disp.unlocked ? 'crank' : 'pay'; },
-    hints() { const p = this.phase, b = $('gashaBtn'); b.textContent = { pay: `Insert ${station.cost} tickets`, crank: 'Hold to turn', falling: 'Here it comes', open: 'Open capsule' }[p]; b.disabled = p === 'falling'; const h = $('gashaHint'); h.classList.toggle('keep', p === 'crank'); if (p === 'crank' && input.device === 'touch') h.textContent = 'Drag the crank around, or hold the button'; else hint(h, [['confirm', { pay: 'Insert tickets', crank: 'Hold to turn the crank', falling: 'Wait for it', open: 'Open capsule' }[p]], ['x', 'Catalogue'], ...(this.side ? [['y', this.side.name]] : []), ['back', 'Leave']]); },
+    hints() { const p = this.phase, b = $('gashaBtn'); b.textContent = { pay: store.s.zen ? 'Play, free' : `Insert ${station.cost} tickets`, crank: 'Hold to turn', falling: 'Here it comes', open: 'Open capsule' }[p]; b.disabled = p === 'falling'; const h = $('gashaHint'); h.classList.toggle('keep', p === 'crank'); if (p === 'crank' && input.device === 'touch') h.textContent = 'Drag the crank around, or hold the button'; else hint(h, [['confirm', { pay: store.s.zen ? 'Play' : 'Insert tickets', crank: 'Hold to turn the crank', falling: 'Wait for it', open: 'Open capsule' }[p]], ['x', 'Catalogue'], ...(this.side ? [['y', this.side.name]] : []), ['back', 'Leave']]); },
     action(a) {
       if (a === 'y') { this.side?.open(); return; }
       if (a === 'confirm') { const p = this.phase; if (p === 'pay') this.pay(); else if (p === 'open') this.open(); } else if (a === 'back') go('home'); else if (a === 'x') go('collection', { tab: station.id }); else if (a === 'menu') go('settings');
@@ -237,7 +243,7 @@ async function start() {
     enter() {
       if (store.s.pull.ticket) { queueMicrotask(() => mode === pull && go('tear')); return; }
       if (!this.made) { this.made = true; $('racks').replaceChildren(...PULLTAB.designs.map(d => { const b = document.createElement('button'), im = new Image(); b.className = 'cell'; b.dataset.id = d.id; im.src = view.thumb(ITEMS.get(d.id)); im.alt = ''; b.append(im); b.setAttribute('aria-label', d.name); b.onclick = () => { audio.ui(); if (this.sel === d.id && input.device !== 'touch') this.buy(); else this.select(d.id); }; b.onfocus = () => { if (input.device !== 'touch') this.select(d.id); }; return b; }));
-        $('ptTable').replaceChildren(...PULLTAB.prizes.map(p => { const r = document.createElement('div'); for (const t of [p.name, p.odds + '%']) { const s = document.createElement('span'); s.textContent = t; r.append(s); } return r; })); $('ptNote').textContent = `Every design has the same odds. A ${PULLTAB.cost}-ticket pull pays back ${averageReturn().toFixed(1)} on average. ${PULLTAB.finishes.slice(1).map(f => `${f.odds}% are ${f.name.toLowerCase()}`).join(', ')}.`; $('ptBuy').textContent = `Buy for ${PULLTAB.cost} tickets`; $('ptBuy').onclick = () => this.buy(); }
+        $('ptTable').replaceChildren(...PULLTAB.prizes.map(p => { const r = document.createElement('div'); for (const t of [p.name, p.odds + '%']) { const s = document.createElement('span'); s.textContent = t; r.append(s); } return r; })); $('ptNote').textContent = `Every design has the same odds. A ${PULLTAB.cost}-ticket pull pays back ${averageReturn().toFixed(1)} on average. ${PULLTAB.finishes.slice(1).map(f => `${f.odds}% are ${f.name.toLowerCase()}`).join(', ')}.`; $('ptBuy').textContent = store.s.zen ? 'Take one, free' : `Buy for ${PULLTAB.cost} tickets`; $('ptBuy').onclick = () => this.buy(); }
       this.select(this.sel, true); if (input.device !== 'touch') $('racks').querySelector('.sel').focus();
     },
     exit() { stage.clear(); },
@@ -331,13 +337,15 @@ async function start() {
   };
 
   let armed = 0; const settings = { name: 'settings', id: 'settings', menu: true, world: true, enter(_, from) { this.back = from; armed = 0; this.paint(); },
-    paint() { const s = store.s.settings; $('vol').value = Math.round(s.volume * 100); $('volOut').textContent = s.volume ? Math.round(s.volume * 100) + '%' : 'Off'; $('sRumble').textContent = `Vibration: ${s.rumble ? 'on' : 'off'}`; $('sQuality').textContent = `Graphics: ${{ auto: 'auto', high: 'full', low: 'light' }[s.quality] ?? 'auto'}`; $('sErase').textContent = armed ? 'Press again to erase' : 'Erase save'; $('sFull').disabled = !document.fullscreenEnabled; $('saveNote').textContent = store.persistent ? 'Your game saves on this device as you play.' : 'This browser is blocking saves. Progress will be lost when you close the game.'; },
+    paint() { const s = store.s.settings; $('sZen').textContent = `Zen Mode: ${store.s.zen ? 'on' : 'off'}`; $('sMusic').textContent = `Zen music: ${s.music ? 'on' : 'off'}`; $('vol').value = Math.round(s.volume * 100); $('volOut').textContent = s.volume ? Math.round(s.volume * 100) + '%' : 'Off'; $('sRumble').textContent = `Vibration: ${s.rumble ? 'on' : 'off'}`; $('sQuality').textContent = `Graphics: ${{ auto: 'auto', high: 'full', low: 'light' }[s.quality] ?? 'auto'}`; $('sErase').textContent = armed ? 'Press again to erase' : 'Erase save'; $('sFull').disabled = !document.fullscreenEnabled; $('saveNote').textContent = store.persistent ? 'Your game saves on this device as you play.' : 'This browser is blocking saves. Progress will be lost when you close the game.'; },
     action(a) { if (a === 'back' || a === 'menu') go(this.back ?? 'home'); }, update() {} };
   $('vol').oninput = e => { store.update(s => { s.settings.volume = e.target.value / 100; }); audio.setVolume(store.s.settings.volume); audio.tap(); settings.paint(); };
+  $('sZen').onclick = () => { audio.chime(1); toggleZen(); settings.paint(); };
+  $('sMusic').onclick = () => { store.update(s => { s.settings.music = !s.settings.music; }); audio.tap(); settings.paint(); };
   $('sRumble').onclick = () => { store.update(s => { s.settings.rumble = !s.settings.rumble; }); input.rumbleOn = store.s.settings.rumble; input.rumble(80, 0.6); settings.paint(); };
   $('sQuality').onclick = () => { store.update(s => { s.settings.quality = { auto: 'high', high: 'low' }[s.settings.quality] ?? 'auto'; }); view.setQuality(store.s.settings.quality); pace.cool = store.s.settings.quality === 'low'; settings.paint(); };
   $('sFull').onclick = () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => toast('Full screen is not available here.')); };
-  $('sErase').onclick = () => { if (!armed) { armed = 1; settings.paint(); return; } armed = 0; if (round) { round = null; claw.prizes = []; settings.back = 'home'; } home.told = 0; store.reset(); pinRules.over = true; pinWorld.balls.length = 0; pinball.phase = 'ready'; for (const { disp: d } of stalls) { d.take(); d.unlocked = false; d.turned = 0; } hang(); for (const b of [...bays].reverse()) { use(b); restack(); saveLayout(); } settings.paint(); toast('Save erased. The shelves are bare again.'); };
+  $('sErase').onclick = () => { if (!armed) { armed = 1; settings.paint(); return; } armed = 0; if (round) { round = null; claw.prizes = []; settings.back = 'home'; } home.told = 0; store.reset(); pinRules.over = true; pinWorld.balls.length = 0; pinball.phase = 'ready'; setMood(); for (const { disp: d } of stalls) { d.take(); d.unlocked = false; d.turned = 0; } hang(); for (const b of [...bays].reverse()) { use(b); restack(); saveLayout(); } settings.paint(); toast('Save erased. The shelves are bare again.'); };
 
   // ---- The collection room ----
   const shelves = new Shelves(store), museum = new Museum(view, shelves); view.scene.add(museum.root);
@@ -371,14 +379,14 @@ async function start() {
   gl.onpointerup = gl.onpointercancel = e => { if (e.pointerId !== ptr) return; ptr = orbit = null; const was = mode; mode.up?.(e); if (mode !== was) ghost = e.timeStamp; };
 
   // Settings from the save, then go.
-  const S = store.s.settings; audio.volume = S.volume; input.rumbleOn = S.rumble; view.setQuality(S.quality); pace.cool = S.quality === 'low';
+  const S = () => store.s.settings; audio.volume = S().volume; input.rumbleOn = S().rumble; view.setQuality(S().quality); pace.cool = S().quality === 'low'; setMood(); view.mood = view.evening; view.light();
   addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === pinball) { pinball.keep(); pinball.wait = 0.8; } audio.motor(0); if (!ctl.busy) saveLayout(); audio.ctx?.suspend?.(); } else if (audio.ctx) audio.ctx.resume(); });
   // Machines far from the camera's target are not drawn. The short wait lets the camera arrive first.
   let near = 0; const spotNow = () => { const m = mode === reveal ? reveal.back : mode.name; return m === 'claw' || (m === 'challenges' && mode === reveal) ? bay : m === 'gasha' ? stall : m === 'tear' || m === 'pull' ? counter : m === 'pinball' ? pin : null; };
   const inRoom = () => mode === room || mode === picker;
   const cull = dt => { if (inRoom()) { museum.root.visible = true; for (const q of [...bays, ...stalls, counter, pin]) q.view.root.visible = false; return; } museum.root.visible = false; if (mode.world && Math.abs(view.cam.position.x - view.pos.x) > 100) { view.cam.position.copy(view.pos); view.at.copy(view.look); } const spot = spotNow(); near = spot ? near + dt : 0; for (const q of [...bays, ...stalls, counter, pin]) q.view.root.visible = !spot || q === spot || (!(mode === claw && claw.alone) && mode !== pinball && (near < 0.7 || Math.abs(q.x - spot.x) < 8)); };
   const frame = dt => {
-    time += dt; input.poll(time * 1000); mode.update(dt, time);
+    time += dt; view.fade(dt); audio.music(store.s.zen && S().music); input.poll(time * 1000); mode.update(dt, time);
     if (mode.world) { for (const b of bays) { const on = mode === claw && b === bay; b.view.sync(time, { aiming: on && ['aim', 'lower'].includes(ctl.state), axes: on ? input.axes : { x: 0, y: 0 } }); b.view.chase(time, b.ctl.busy); } for (const q of stalls) q.view.sync(time); floor.sync(time); if (mode !== pinball && pin.view.root.visible) pin.view.sync(time, dt); }
     cull(dt); { const s = spotNow(); view.lampsAt(inRoom() ? [museum] : s ? [s.view] : bays.map(b => b.view)); } view.shadows(mode !== claw && mode !== gasha && mode !== pinball, dt); view.render(dt, { world: !!mode.world, stage: !!mode.stage });
   };
@@ -388,9 +396,9 @@ async function start() {
   const play = () => mode === pinball ? (pinWorld.balls.length && !pinRules.over ? 'reflex' : null) : mode === claw ? (ctl.busy || round?.timed || cw.falling || cw.nudge.active || input.axes.x || input.axes.y ? 'busy' : null) : mode === gasha ? (disp.out && !disp.landed ? 'busy' : null) : null;
   for (const e of ['pointerdown', 'pointermove', 'pointerup', 'keydown', 'keyup', 'wheel', 'scroll']) addEventListener(e, () => pace.wake(performance.now()), { capture: true, passive: true });
   const padUsed = () => { try { return [...navigator.getGamepads()].some(p => p?.connected && (p.buttons.some(b => b.pressed) || p.axes.some(a => Math.abs(a) > 0.18))); } catch { return false; } };
-  const loop = n => { if (run && padUsed()) pace.wake(n); if (run && pace.due(n, play())) { if (n - pace.touched > 20000 && !play()) audio.rest(); const dt = Math.min(0.1, (n - last) / 1000); last = n; frame(dt); } requestAnimationFrame(loop); };
+  const loop = n => { if (run && padUsed()) pace.wake(n); if (run && pace.due(n, play())) { if (n - pace.touched > (store.s.zen && S().music ? 300000 : 20000) && !play()) audio.rest(); const dt = Math.min(0.1, (n - last) / 1000); last = n; frame(dt); } requestAnimationFrame(loop); };
   frame(1 / 60); $('boot').classList.add('gone'); requestAnimationFrame(loop);
   // Handle for automated tests and for poking around in the console.
-  globalThis.theClaw = { store, get cw() { return cw; }, get ctl() { return ctl; }, bays, use, stalls, useStall, pace, play, get disp() { return disp; }, view, stage, input, go, frame, room, shelves, challenges, startRound, rounds: ROUNDS, pinWorld, pinRules, pinball, pin, get round() { return round; }, pause: v => { run = !v; }, get mode() { return mode.name; } };
+  globalThis.theClaw = { store, audio, setMood, get cw() { return cw; }, get ctl() { return ctl; }, bays, use, stalls, useStall, pace, play, get disp() { return disp; }, view, stage, input, go, frame, room, shelves, challenges, startRound, rounds: ROUNDS, pinWorld, pinRules, pinball, pin, get round() { return round; }, pause: v => { run = !v; }, get mode() { return mode.name; } };
 }
 start().catch(e => { console.error(e); document.querySelector('#boot p').textContent = 'The arcade could not start. ' + (e?.message ?? e); });
