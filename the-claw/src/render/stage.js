@@ -13,7 +13,7 @@ export class Stage {
   constructor(env, view) {
     this.view = view;
     this.scene = new THREE.Scene(); this.scene.environment = env; this.scene.environmentIntensity = 0.42; this.cam = new THREE.PerspectiveCamera(30, 1, 0.1, 60); this.cam.position.set(0, 0.55, 5.2); this.cam.lookAt(0, 0, 0);
-    this.scene.add(new THREE.HemisphereLight('#fff4e0', '#7a3b4a', 1.1)); const k = new THREE.DirectionalLight('#fff1d8', 1.9); k.position.set(2.5, 4, 4); this.scene.add(k);
+    this.scene.add(new THREE.HemisphereLight('#fff4e0', '#7a3b4a', 1.1)); this.lamps = [this.scene.children.at(-1)]; const k = new THREE.DirectionalLight('#fff1d8', 1.9); k.position.set(2.5, 4, 4); this.scene.add(k); this.lamps.push(k); this.lit = this.lamps.map(l => l.intensity); this.dark = 0;
     this.dim = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshBasicMaterial({ color: '#2a1220', transparent: true, opacity: 0.86, depthWrite: false })); this.dim.position.z = -8; this.dim.renderOrder = -10; this.scene.add(this.dim);
     const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.translate(256, 256); g.fillStyle = '#fff'; for (let i = 0; i < 14; i++) { g.rotate(Math.PI / 7); g.beginPath(); g.moveTo(0, 0); g.lineTo(-34, -256); g.lineTo(34, -256); g.fill(); } g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; const q = g.createRadialGradient(256, 256, 20, 256, 256, 256); q.addColorStop(0, '#fff'); q.addColorStop(1, 'transparent'); g.fillStyle = q; g.fillRect(0, 0, 512, 512);
     this.rays = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.4, depthWrite: false })); this.rays.position.z = -3; this.rays.renderOrder = -5; this.scene.add(this.rays);
@@ -69,7 +69,10 @@ export class Stage {
     this.vhit += (-this.hit * 420 - this.vhit * 13) * dt; this.hit += this.vhit * dt; const h = this.hit; this.beast.position.y = this.air; this.beast.scale.set(1 + h * 0.22, 1 - h * 0.35, 1 + h * 0.22); if (this.town) this.town.scale.y = Math.max(0.35, 1 - h * 1.1);
   }
   release() { this.squish?.release(); }
+  // The lights dip twice, slowly enough to be safe for anyone sensitive to flashing.
+  flicker() { if (this.dark <= 0) this.dark = 1.1; }
   update(dt, t, turn = 0) {
+    if (this.dark > 0) { this.dark = Math.max(0, this.dark - dt); const k = 1 - 0.72 * Math.sin((1.1 - this.dark) / 1.1 * Math.PI * 2) ** 2; this.lamps.forEach((l, i) => { l.intensity = this.lit[i] * k; }); this.scene.environmentIntensity = 0.42 * k; }
     this.rays.rotation.z = t * 0.12; this.live?.update(dt, t); const base = -(this.half ?? 0.6); this.foot.position.y = base - 0.09; this.rim.position.y = base - 0.02; this.shadow.position.y = base + 0.005;
     if (this.capsule) { const w = this.twist; this.capsule.top.rotation.y = w * Math.PI * 1.5; this.capsule.top.position.y = w * 0.035; this.capsule.rotation.z = Math.sin(t * 40) * 0.025 * w; this.capsule.position.y = base + 0.81; this.shadow.scale.setScalar(1.1); }
     if (this.item && !this.capsule) {

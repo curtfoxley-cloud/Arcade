@@ -39,7 +39,7 @@ button:focus{outline:none}
 
 #reveal .slot,#tear .slot{position:absolute;left:4%;width:50%;top:8%;bottom:8%}
 #reveal .card,#tear .card{position:absolute;left:57%;right:max(5%,var(--r));top:50%;transform:translateY(-50%)}
-#reveal h2,#tear h2{font-size:clamp(30px,5.6vh,50px);margin:6px 0 10px}#rvTag,#trTag,#cdTag,#amTag{font-weight:700}#rvText,#trText{font-size:20px}#rvGain,#trGain{margin-top:12px;color:var(--must);font-weight:700;min-height:1.4em}#rvHint,#trHint{margin-top:18px;opacity:.85;font-size:16px}
+#reveal h2,#tear h2{font-size:clamp(30px,5.6vh,50px);margin:6px 0 10px}#rvTag,#trTag,#cdTag,#amTag,#csTag{font-weight:700}#rvText,#trText{font-size:20px}#rvGain,#trGain{margin-top:12px;color:var(--must);font-weight:700;min-height:1.4em}#rvHint,#trHint{margin-top:18px;opacity:.85;font-size:16px}
 .row{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
 
 
@@ -108,10 +108,10 @@ input[type=range]{accent-color:var(--must);height:36px;width:100%;margin:0;touch
 #cdText,#amText{white-space:pre-line}
 @media(min-height:481px) and (min-aspect-ratio:1/1){#home .group button{min-height:64px;padding:8px 11px}.big b{font-size:19.5px;white-space:nowrap}.big span{font-size:14.5px}}
 
-.cell.out img{opacity:.45}#amGrid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}#amGrid .cell{--c:#d9a63e}@media(max-height:480px){#amGrid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}#amGrid u{font-size:13px}}
-#army .slot{bottom:38%;left:0;right:0}#army .detail{top:64%}@media(max-height:480px){#army .slot{top:44px;bottom:172px}#army .detail{top:auto;bottom:var(--b)}#army .detail p{font-size:14.5px;line-height:1.3}#army .detail h2{font-size:20px;margin:1px 0 3px}#army .detail .row{flex-wrap:nowrap;gap:8px;margin:8px 0 5px}#army .row button{font-size:15px;padding:9px 11px;white-space:nowrap}}
-@media(max-aspect-ratio:1/1){#army .slot{top:44px;bottom:46%}#army .detail{top:56%}}
-#amHint{padding:8px 16px calc(var(--b) + 4px) var(--l);font-size:15px;line-height:1.7}#amGrid{padding-bottom:12px}#home nav button{scroll-margin:0 16px}@media(max-height:480px){#amHint{font-size:13.5px;line-height:1.35;padding-top:4px}}
+.cell.out img{opacity:.45}:is(#amGrid,#csGrid){grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}:is(#amGrid,#csGrid) .cell{--c:#d9a63e}@media(max-height:480px){:is(#amGrid,#csGrid){grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}:is(#amGrid,#csGrid) u{font-size:13px}}
+:is(#army,#cases) .slot{bottom:38%;left:0;right:0}:is(#army,#cases) .detail{top:64%}@media(max-height:480px){:is(#army,#cases) .slot{top:44px;bottom:172px}:is(#army,#cases) .detail{top:auto;bottom:var(--b)}:is(#army,#cases) .detail p{font-size:14.5px;line-height:1.3}:is(#army,#cases) .detail h2{font-size:20px;margin:1px 0 3px}:is(#army,#cases) .detail .row{flex-wrap:nowrap;gap:8px;margin:8px 0 5px}:is(#army,#cases) .row button{font-size:15px;padding:9px 11px;white-space:nowrap}}
+@media(max-aspect-ratio:1/1){:is(#army,#cases) .slot{top:44px;bottom:46%}:is(#army,#cases) .detail{top:56%}}
+:is(#amHint,#csHint) kbd{font:700 14px Rubik,sans-serif;background:var(--cream);color:var(--ink);border-radius:7px;padding:2px 7px;margin:0 4px 0 0}:is(#amHint,#csHint) kbd:not(:first-child){margin-left:14px}:is(#amHint,#csHint){padding:8px 16px calc(var(--b) + 4px) var(--l);font-size:15px;line-height:1.7}:is(#amGrid,#csGrid){padding-bottom:12px}#home nav button{scroll-margin:0 16px}@media(max-height:480px){:is(#amHint,#csHint){font-size:13.5px;line-height:1.35;padding-top:4px}}
 
 /* Pinball. The score sits on the left, the goal on the right, and the table owns the middle. */
 #pinball .zone{position:absolute;top:0;bottom:0;width:50%;touch-action:none;display:none}#pinball.playing .zone{display:block;pointer-events:auto}#pnL{left:0}#pnR{right:0}

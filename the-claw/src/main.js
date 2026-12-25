@@ -10,6 +10,7 @@ import { PinWorld } from './pinball/world.js';
 import { Rules } from './pinball/rules.js';
 import { pinballMode } from './pinball/pinballMode.js';
 import { PinballView } from './render/pinballView.js';
+import { casesMode } from './cases/casesMode.js';
 import { armyMode } from './army/armyMode.js';
 import { ITEMS, COLLECTIONS, MACHINES, STATIONS, PULLTAB, PINBALL, GROUPS, ARCADE, SPOTS, buildTab } from './data/catalog.js';
 import { RARITY, RARITY_ORDER } from './data/rarity.js';
@@ -185,7 +186,7 @@ async function start() {
     enter() { this.auto = false; const rows = RARITY_ORDER.map(r => `<tr><td><span class="dot" style="background:${RARITY[r].color}"></span>${RARITY[r].name}</td><td>${station.odds[r]}%</td></tr>`).join(''); const n = station.items.filter(i => store.count(i.id)).length; $('odds').innerHTML = `<b>What's inside</b><table>${rows}</table>${n} of ${station.items.length} found${station.build && store.building(station) ? `<br>${station.build.odds}% also hold ${station.build.a} ${station.build.thing} part you need` : ''}${station.squeezes ? `<br>${store.s.stats.squeezes} squeeze${store.s.stats.squeezes === 1 ? '' : 's'} so far` : ''}${station.stomps ? `<br>${store.s.stats.stomps} stomp${store.s.stats.stomps === 1 ? '' : 's'}. The city is fine.` : ''}`; const y = $('yardBtn'), side = this.side; y.hidden = !side; y.textContent = side?.name ?? ''; this.hints(); },
     exit() { this.auto = false; this.drag = null; },
     // Some stations have a second screen, where things are put together.
-    get side() { return station.build ? { name: station.build.name, open: () => go('collection', { tab: buildTab(station) }) } : station.army ? { name: station.army.name, open: () => go('army') } : null; },
+    get side() { return station.build ? { name: station.build.name, open: () => go('collection', { tab: buildTab(station) }) } : station.army ? { name: station.army.name, open: () => go('army') } : station.cases ? { name: station.cases.name, open: () => go('cases') } : null; },
     get phase() { return held().capsule ? (disp.landed ? 'open' : 'falling') : disp.unlocked ? 'crank' : 'pay'; },
     hints() { const p = this.phase, b = $('gashaBtn'); b.textContent = { pay: `Insert ${station.cost} tickets`, crank: 'Hold to turn', falling: 'Here it comes', open: 'Open capsule' }[p]; b.disabled = p === 'falling'; const h = $('gashaHint'); h.classList.toggle('keep', p === 'crank'); if (p === 'crank' && input.device === 'touch') h.textContent = 'Drag the crank around, or hold the button'; else hint(h, [['confirm', { pay: 'Insert tickets', crank: 'Hold to turn the crank', falling: 'Wait for it', open: 'Open capsule' }[p]], ['x', 'Catalogue'], ...(this.side ? [['y', this.side.name]] : []), ['back', 'Leave']]); },
     action(a) {
@@ -279,7 +280,7 @@ async function start() {
   const turnAxis = () => input.look.x + (input.held('rb') ? 1 : 0) - (input.held('lb') ? 1 : 0);
   // A gag figure's line, in a burst over its head.
   let shoutT; const shout = t => { const e = $('shout'), r = stage.rect; e.firstElementChild.textContent = t; e.style.left = `${Math.min(innerWidth - 90, Math.max(90, r.left + r.width / 2))}px`; e.style.top = `${r.top + r.height * 0.13}px`; e.className = ''; void e.offsetWidth; e.className = 'on'; clearTimeout(shoutT); shoutT = setTimeout(hush, 1500); }, hush = () => { $('shout').className = ''; };
-  const grabItem = e => { if (stage.down(e.clientX, e.clientY) === 'squish') { store.s.stats.squeezes++; audio.squish(); input.rumble(18, 0.3); } }, stomp = () => { const q = stage.item; if (!stage.stomp()) return; if (q.gag) { if (q.loud) audio.charge(); else audio.boing(); shout(q.gag); } else audio.shove(); }, dropItem = () => { const did = stage.up(); if (did === 'tap') stomp(); else if (did === 'squish') { audio.boing(); store.save(); } };
+  const grabItem = e => { if (stage.down(e.clientX, e.clientY) === 'squish') { store.s.stats.squeezes++; audio.squish(); input.rumble(18, 0.3); } }, stomp = () => { const q = stage.item; if (!stage.stomp()) return; if (q.gag) { audio[q.voice ?? 'boing'](); if (q.voice === 'spook') stage.flicker(); shout(q.gag); } else audio.shove(); }, dropItem = () => { const did = stage.up(); if (did === 'tap') stomp(); else if (did === 'squish') { audio.boing(); store.save(); } };
   stage.onLand = () => { if (stage.item?.gag) { audio.squish(); input.rumble(40, 0.4); return; } store.update(s => { s.stats.stomps++; }); audio.thump(); input.rumble(110, 1); };
   let ySquish = false, yStomp = false; const squishKeys = () => { const y = input.held('y'); if (y && !yStomp) stomp(); yStomp = y; const h = y && stage.softItem; if (h && !ySquish) { stage.pokeTop(); store.s.stats.squeezes++; audio.squish(); input.rumble(30, 0.4); } else if (!h && ySquish) { stage.release(); audio.boing(); store.save(); } ySquish = h; if (h) stage.squish.lean = input.stick.x; };
 
@@ -344,7 +345,8 @@ async function start() {
 
   const army = armyMode({ store, stage, view, input, audio, go: (...a) => go(...a), btn, hint, toast: (...a) => toast(...a), turnAxis, clock: () => time });
   const pinball = pinballMode({ store, input, audio, view, pin, world: pinWorld, rules: pinRules, go: (...a) => go(...a), btn, hint, toast: (...a) => toast(...a) });
-  const MODES = { pinball, army, home, claw, gasha, pull, tear, reveal, collection, settings, room, picker, challenges: chal };
+  const cases = casesMode({ store, stage, view, input, audio, go: (...a) => go(...a), btn, hint, toast: (...a) => toast(...a), turnAxis, clock: () => time });
+  const MODES = { pinball, army, cases, home, claw, gasha, pull, tear, reveal, collection, settings, room, picker, challenges: chal };
 
   // ---- Pointer wiring ----
   for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => { audio.press(); const t = b.dataset.go; const m = bays.find(q => q.def.id === t), g = stalls.find(q => q.station.id === t); if (m) { use(m); go('claw'); } else if (g) { useStall(g); go('gasha'); } else if (t === PULLTAB.id) go('pull'); else if (t === PINBALL.id) go('pinball'); else go(t, t === 'collection' ? {} : undefined); };

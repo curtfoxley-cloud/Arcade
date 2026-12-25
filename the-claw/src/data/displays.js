@@ -15,6 +15,7 @@ export const DISPLAYS = [
   { id: 'history', name: 'Historical Curiosity Cabinet', home: ['history', 'history-army'], look: { wood: '#4a2a1c', trim: '#d9a63e', back: '#a85a5f', sign: '#2f1a14', ink: '#f0cf7a' } },
   { id: 'cuties', name: 'The Adorable Archive', home: ['cuties'], look: { wood: '#7fcfc0', trim: '#ff7fa0', back: '#fff0e0', sign: '#c94a74', ink: '#fffdf6' } },
   { id: 'arc', name: 'Hall of Champions', home: ['arc'], look: { wood: '#2f4f9a', trim: '#ffcf3f', back: '#ffe9c0', sign: '#c23a48', ink: '#fffdf6' } },
+  { id: 'incident', name: 'Incident Room', home: ['lab', 'lab-cases'], look: { wood: '#4a5650', trim: '#f2c230', back: '#a9bda6', sign: '#1c211f', ink: '#b8ff6a' } },
   { id: 'hoard', name: 'Viking Hoard', home: ['pinball'], look: { wood: '#4b3a6b', trim: '#e8b23d', back: '#c9d3ea', sign: '#241a3a', ink: '#ffd98a' } },
   { id: 'tickets', name: 'Pull-Tab Wall', home: ['pulltab'], look: { wood: '#5f3472', trim: '#f4b13d', back: '#f0d8ea', sign: '#3a1a4a', ink: '#ff9ad0' } },
 ];

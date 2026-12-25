@@ -241,5 +241,11 @@ test('tickets from new finds, sales, collection marks, the daily visit, and the 
 });
 test('everyone at the Tournament Arc has something of their own to yell', () => {
   const st = STATIONS.find(s => s.id === 'arc'); assert.equal(st.items.length, 30); assert.equal(new Set(st.items.map(i => i.gag)).size, 30);
-  for (const i of st.items) { assert.ok(i.loud && i.gag.length <= 24, i.id); assert.ok(i.text.length <= 70, i.id); }
+  for (const i of st.items) { assert.ok(i.voice === 'charge' && i.gag.length <= 24, i.id); assert.ok(i.text.length <= 70, i.id); }
+});
+test('Do Not Open: every incident can be finished, pays once, and copies no licensed names', async () => {
+  const { CASES, fileReport, foundIn } = await import('../src/cases/files.js'), m = mem(), s = new Store(m), st = STATIONS.find(q => q.id === 'lab'); assert.equal(st.items.length, 30); assert.equal(new Set(st.items.map(i => i.gag)).size, 30);
+  assert.equal(CASES.files.length, 4); const all = CASES.files.flatMap(f => f.clues); assert.equal(new Set(all).size, 20); for (const c of all) assert.ok(['common', 'uncommon'].includes(st.items.find(i => i.id === c).rarity), c);
+  for (const i of st.items) { assert.ok(i.gag.length <= 24 && i.text.length <= 70, i.id); assert.ok(!/umbrella|raccoon|wesker|nemesis|tyrant|licker|leon|virus|herb/i.test(i.name + i.text), i.id); }
+  const f = CASES.files[0], t = s.s.tickets; f.clues.slice(1).forEach(c => s.collect(c)); assert.equal(fileReport(s, f), 0, 'filed with a clue missing'); s.collect(f.clues[0]); assert.ok(foundIn(s, f).every(Boolean)); assert.equal(fileReport(s, f), 15); assert.equal(fileReport(s, f), 0); assert.equal(s.s.tickets, t + 15); assert.equal(new Store(m).count(f.id), 1);
 });
