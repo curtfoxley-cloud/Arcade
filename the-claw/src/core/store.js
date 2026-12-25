@@ -9,7 +9,7 @@ import { award, readTicket, validTicket } from '../pulltab/print.js';
 const KEY = 'the-claw.save';
 const fresh = () => ({
   v: 1, tickets: 15, tokens: 0, items: {},
-  claw: { layouts: {}, inPlay: 0 },
+  claw: { layouts: {}, inPlay: 0, stocked: 0 },
   // Per station: a paid turn not used yet, and a capsule not opened yet.
   gasha: Object.fromEntries(STATIONS.map(s => [s.id, { credit: false, capsule: null }])),
   // Per station with a build: the parts in place on the current model. Finished models are in `items`.

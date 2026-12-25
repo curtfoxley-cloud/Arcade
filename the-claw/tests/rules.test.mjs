@@ -4,6 +4,7 @@ import { MACHINES, STATIONS, ITEMS, ARCADE, GROUPS, SPOTS } from '../src/data/ca
 import { PULLTAB, averageReturn } from '../src/data/pulltabs.js'; import { printTicket, readTicket, award } from '../src/pulltab/print.js';
 import { draw, drawPart } from '../src/gasha/draw.js'; import { Dispenser } from '../src/gasha/dispenser.js'; import { Squish } from '../src/gasha/squish.js'; import { Store } from '../src/core/store.js'; import { Challenges } from '../src/challenge/goals.js'; import { Round, roundLayout } from '../src/challenge/round.js'; import { ROUNDS, GOALS, TROPHIES } from '../src/data/challenges.js'; import { lowest, outline, reach } from '../src/render/support.js'; import { buildModel } from '../src/render/models.js'; import * as THREE from 'three'; import { Shelves, SLOTS } from '../src/room/shelves.js'; import { DISPLAYS } from '../src/data/displays.js'; import { COLLECTIONS } from '../src/data/catalog.js'; import { fill, attempt, rng } from './bot.mjs';
 import { WarTable, ARMY, cleanArmy } from '../src/army/table.js'; import { FORMATIONS } from '../src/data/formations.js';
+import { nextPrize, most } from '../src/claw/stock.js';
 await ready();
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), m }; };
 const D = MACHINES[0];
@@ -173,4 +174,11 @@ test('a saved War Table is cleaned: wrong kinds, unknown troops, and more than y
   assert.deepEqual(cleanArmy(null, {}), {}); assert.deepEqual(cleanArmy({ nope: ['line'], line: 'x' }, {}), {});
   assert.deepEqual(cleanArmy({ cavalry: ['hussar', 'line', 'ghost', 'hussar', 'hussar', 'hussar', 'drum'] }, { 'c-hussar': 1, 'c-line': 3 }).cavalry, ['hussar', null, null, 'hussar', 'hussar', null, null]);
   const s = new Store(mem()), w = new WarTable(s); s.collect('c-line'); s.collect('c-line'); w.fill('line'); assert.equal(w.men('line').filter(Boolean).length, 8); s.tradeDuplicate('c-line'); assert.equal(w.men('line').filter(Boolean).length, 4);
+});
+test('claw machines hold piles of common prizes, and only one of each rare one', () => {
+  for (const d of MACHINES) {
+    for (const [id, n] of Object.entries(d.piles)) { assert.ok(d.pool.includes(id), id); assert.ok(n > 1 && ITEMS.get(id).rarity === 'common', id); }
+    const seen = new Set(); let twins = 0; for (let s = 0; s < 60; s++) { const r = rng(s), inside = []; while (inside.length < d.stock) inside.push(nextPrize(d, inside, r)); const n = {}; for (const id of inside) { n[id] = (n[id] ?? 0) + 1; seen.add(id); } for (const id in n) assert.ok(n[id] <= most(d, id), id); if (Object.values(n).filter(q => q > 1).length >= 3) twins++; }
+    assert.equal(seen.size, d.pool.length); assert.ok(twins > 55, `${d.id}: ${twins} of 60 fills had piles`);
+  }
 });

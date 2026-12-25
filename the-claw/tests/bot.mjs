@@ -1,11 +1,11 @@
 // Plays the machine in Node with a simple aim-at-the-middle player. Prints a report per prize.
 import { ready, ClawWorld, STEP } from '../src/claw/world.js';
 import { ClawController } from '../src/claw/controller.js';
+import { nextPrize } from '../src/claw/stock.js';
 import { MACHINES } from '../src/data/catalog.js';
 export function rng(seed) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 export function fill(cw, r, n = cw.def.stock) {
-  let pool = [];
-  for (let i = 0; i < n; i++) { if (!pool.length) pool = [...cw.def.pool]; cw.addPrize(pool.splice(Math.floor(r() * pool.length), 1)[0], ...cw.dropSpot(r)); for (let k = 0; k < 50; k++) cw.step(); }
+  for (let i = 0; i < n; i++) { cw.addPrize(nextPrize(cw.def, cw.prizes.map(p => p.id), r), ...cw.dropSpot(r)); for (let k = 0; k < 50; k++) cw.step(); }
   for (let k = 0; k < 300; k++) cw.step();
 }
 export function attempt(cw, ctl, goal, off = [0, 0]) {

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Input } from './core/input.js';
 import { Audio } from './core/audio.js';
 import { Store } from './core/store.js';
+import { nextPrize, STOCKED } from './claw/stock.js';
 import { armyMode } from './army/armyMode.js';
 import { ITEMS, COLLECTIONS, MACHINES, STATIONS, PULLTAB, GROUPS, ARCADE, SPOTS, buildTab } from './data/catalog.js';
 import { RARITY, RARITY_ORDER } from './data/rarity.js';
@@ -45,7 +46,7 @@ async function start() {
   view.scene.add(...bays.map(b => b.view.root), ...stalls.map(q => q.view.root));
 
   // ---- Stock the claw machine ----
-  const spawn = () => { const inside = new Set(cw.prizes.map(p => p.id)), free = def.pool.filter(id => !inside.has(id)); cw.addPrize(pick(free.length ? free : def.pool), ...cw.dropSpot(Math.random)); };
+  const spawn = () => { cw.addPrize(nextPrize(def, cw.prizes.map(p => p.id)), ...cw.dropSpot(Math.random)); };
   const saveLayout = () => round || store.update(s => { s.claw.layouts[def.id] = cw.layout(); });
   function restack() { while (cw.prizes.length) cw.removePrize(cw.prizes[0]); while (cw.prizes.length < def.stock) { spawn(); for (let i = 0; i < 50; i++) cw.step(); } for (let i = 0; i < 240; i++) cw.step(); sweepLost(); }
   // A prize knocked into the chute during a restack, or lost through a wall, is replaced.
@@ -55,10 +56,11 @@ async function start() {
   function startRound(d) { const b = bays.find(q => q.def.id === d.machine); use(b); saveLayout(); round = new Round(d); park(); cw.loadLayout(roundLayout(def, d)); for (let i = 0; i < 60; i++) cw.step(); }
   function endRound() { if (!round) return; round = null; park(); cw.loadLayout(store.s.claw.layouts[def.id]); for (let i = 0; i < 60; i++) cw.step(); sweepLost(); while (cw.prizes.length < def.stock) spawn(); for (let i = 0; i < 200; i++) cw.step(); saveLayout(); }
   for (const b of [...bays].reverse()) {
-    use(b); const saved = store.s.claw.layouts[def.id];
+    use(b); const saved = store.s.claw.stocked === STOCKED ? store.s.claw.layouts[def.id] : null;
     if (saved?.length) { cw.loadLayout(saved); for (let i = 0; i < 60; i++) cw.step(); sweepLost(); while (cw.prizes.length < def.stock) { spawn(); for (let i = 0; i < 60; i++) cw.step(); } } else restack();
     saveLayout();
   }
+  store.update(s => { s.claw.stocked = STOCKED; });
   for (const q of stalls) { const g = store.s.gasha[q.station.id]; if (g.capsule) q.disp.restore(g.capsule.color); if (g.credit) q.disp.unlocked = true; }
 
   // ---- Small UI helpers ----
