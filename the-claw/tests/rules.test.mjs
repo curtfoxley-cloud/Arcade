@@ -26,6 +26,10 @@ test('a saved prize layout loads back in place', () => {
   const a = new ClawWorld(D); fill(a, rng(9)); const b = new ClawWorld(D); b.loadLayout(a.layout()); for (let i = 0; i < 120; i++) b.step();
   a.layout().forEach(([id, x, y, z], i) => { const l = b.layout()[i]; assert.equal(l[0], id); assert.ok(Math.hypot(l[1] - x, l[2] - y, l[3] - z) < 0.25, id); });
 });
+test('every machine can be stocked, and an old one-machine save still loads', () => {
+  for (const m of MACHINES) { const cw = new ClawWorld(m); fill(cw, rng(4)); assert.ok(m.pool.every(id => ITEMS.get(id)?.source === 'claw') && m.pool.length >= m.stock); assert.ok(cw.layout().filter(l => l[2] > -0.2).length >= m.stock - 2, m.id); }
+  const s = mem(); s.setItem('the-claw.save', JSON.stringify({ v: 1, tickets: 9, items: { loon: 2 }, claw: { layout: [['loon', 0, 1, 0, 0, 0, 0, 1]], inPlay: 0 } })); const st = new Store(s); assert.equal(st.s.claw.layouts.northstar[0][0], 'loon'); assert.equal(st.s.tickets, 9);
+});
 test('capsule draws match the odds on the machine', () => {
   for (const s of STATIONS) {
     assert.equal(Object.values(s.odds).reduce((a, b) => a + b), 100); const n = 100000, r = rng(1), got = {}; for (let i = 0; i < n; i++) { const q = draw(s, r).rarity; got[q] = (got[q] ?? 0) + 1; }

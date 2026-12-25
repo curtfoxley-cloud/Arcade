@@ -32,7 +32,7 @@ export class ClawWorld {
   #solid(hx, hy, hz, x, y, z, { rot, friction = 0.6, look } = {}) {
     if (look) this.solids.push({ size: [hx * 2, hy * 2, hz * 2], pos: [x, y, z], rot, look }); // The renderer draws these.
     const c = RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(friction).setCollisionGroups(wallG);
-    if (!friction) c.setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min); // Clean glass never grabs anything.
+    if (!friction || look === 'floor' && this.def.floorFriction) c.setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min); // Clean glass never grabs anything.
     if (rot) c.setRotation(rot);
     return this.world.createCollider(c);
   }
@@ -40,8 +40,8 @@ export class ClawWorld {
   #cabinet() {
     const { width: w, depth: d, height: h, chute: { size: s, wall } } = this.def, t = 0.5, slick = { friction: 0 };
     // Floor in two slabs that leave the chute hole open.
-    this.#solid((w - s) / 2, t, d / 2, s / 2, -t, 0, { look: 'floor' });
-    this.#solid(s / 2, t, (d - s) / 2, -w / 2 + s / 2, -t, -s / 2, { look: 'floor' });
+    this.#solid((w - s) / 2, t, d / 2, s / 2, -t, 0, { look: 'floor', friction: this.def.floorFriction });
+    this.#solid(s / 2, t, (d - s) / 2, -w / 2 + s / 2, -t, -s / 2, { look: 'floor', friction: this.def.floorFriction });
     // Glass, from the bottom of the chute shaft to the roof.
     const H = (h + 4) / 2, y = h - H;
     this.#solid(t, H, d / 2 + 1, -w / 2 - t, y, 0, slick); this.#solid(t, H, d / 2 + 1, w / 2 + t, y, 0, slick);

@@ -23,4 +23,25 @@ export const MACHINES = [{
   stock: 16,
   prizeScale: 1,
   pool: ['loon', 'rock', 'pinecone', 'thermos', 'canoe', 'frog', 'disco', 'saturn', 'ufo', 'egg', 'vhs', 'robot', 'potato', 'cone', 'brick', 'goose', 'execgoose', 'goldloon'],
+  short: 'Lucky Loon',
+  theme: { shell: '#1f8a80', trim: '#e4473a', post: '#e4473a', sign: '#1f6f68', floor: '#f6d69a', skirt: '#f0bd6d', backdrop: 'sunset', lamp: '#ffe2b0' },
+}, {
+  id: 'iceshack',
+  name: 'The Ice Shack',
+  short: 'Ice Shack',
+  tagline: 'Whatever is biting',
+  cost: 1,
+  width: 6.6, depth: 4.8, height: 5.6,
+  chute: { size: 2.0, wall: 1.15 },
+  // Four narrow prongs suit long fish. The floor is ice, so the catch slides when bumped.
+  floorFriction: 0.08,
+  claw: {
+    fingers: 4, gripTorque: 34, openAngle: 0.72, tipWidth: 0.16, weight: 90, fingerFriction: 1.4,
+    speed: 2.3, lowerSpeed: 2.0, liftSpeed: 1.7, carrySpeed: 1.8,
+  },
+  gripRating: 3,
+  stock: 14,
+  prizeScale: 1,
+  pool: ['walleye', 'perch', 'crappie', 'bluegill', 'tullibee', 'pike', 'laketrout', 'eelpout', 'muskie', 'sturgeon', 'goldwalleye', 'bucket', 'tipup', 'auger', 'hotdish', 'shack'],
+  theme: { shell: '#8f4a2c', trim: '#f3f8fb', post: '#b0623a', sign: '#1d4f78', floor: '#cfeaf5', skirt: '#f3f9fc', backdrop: 'ice', lamp: '#fff0d8', snow: true },
 }];

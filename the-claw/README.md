@@ -1,6 +1,6 @@
 # The Claw
 
-An offline arcade collection game. Win prizes from a claw machine with real physics, spend tickets on capsules, and squish what you find.
+An offline arcade collection game. Win prizes from two claw machines with real physics, spend tickets on capsules, and squish what you find.
 
 ## Play
 
@@ -36,6 +36,6 @@ An offline arcade collection game. Win prizes from a claw machine with real phys
 ## Tests
 
 - `npm test` checks the rules and physics in Node.
-- `node tests/bot.mjs 6` reports the win rate of a simple bot. `SMART=1` makes it pick easier targets.
+- `node tests/bot.mjs 6` reports the win rate of a simple bot. `SMART=1` makes it pick easier targets. `M=1` plays The Ice Shack.
 - `node tests/singles.mjs` checks that every prize can be picked up.
 - `node tests/e2e.mjs <chromium path>` drives the built game with a fake gamepad, touch, and keyboard.

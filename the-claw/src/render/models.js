@@ -5,7 +5,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const V = (a = [0, 0, 0]) => new THREE.Vector3(...a);
-function part(geo, color, { p, r, s, hit = false, m = 'matte' } = {}) {
+// `paint(v)` colors a part by vertex position, measured before it is moved into place.
+function part(geo, color, { p, r, s, hit = false, m = 'matte', paint } = {}) {
+  if (s) { geo.scale(...s); s = null; }
+  if (paint) { const a = geo.attributes.position, v = V(), c = new THREE.Color(), out = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) { c.set(paint(v.fromBufferAttribute(a, i))); out.set([c.r, c.g, c.b], i * 3); } geo.setAttribute('color', new THREE.BufferAttribute(out, 3)); }
   if (s) geo.scale(...s);
   if (r) geo.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...r)));
   if (p) geo.translate(...p);
@@ -213,6 +216,68 @@ export const MODELS = {
     return [...o, ...face('happy', 0.265, 0.04, 0.13)];
   },
 
+  // ---- The ice fishing machine ----
+  // One fish recipe. Length, height, and width shape it. `mark` picks the pattern.
+  fish({ L = 1.25, H = 0.46, W = 0.3, back, side, belly = '#f3ead2', fin, mark, ink = '#2b2a20', snout = 0, spiny = true, rearDorsal, whisker, plates, gold } = {}) {
+    const m = gold ? 'metal' : 'satin', mix = (a, b, t) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), Math.max(0, Math.min(1, t))).getHexString();
+    const body = shaped(v => {
+      const x = v.x, tail = Math.max(0, -x), nose = Math.max(0, x), h = 1 - 0.42 * tail ** 1.5 - snout * nose ** 1.6;
+      v.set(x * L / 2, v.y * H / 2 * h, v.z * W / 2 * (1 - 0.35 * tail));
+    }, 56);
+    const paint = v => {
+      const y = v.y / (H / 2), x = v.x / L, c = y > 0.1 ? mix(side, back, (y - 0.1) * 1.9) : mix(side, belly, (-y - 0.02) * 2.4);
+      if (mark === 'bars' && y > -0.45 && Math.abs(x) < 0.4 && Math.sin(x * 38 + 0.6) > 0.35 + Math.max(0, -y) * 0.8) return mix(c, ink, 0.75);
+      if (mark === 'saddles' && y > 0.02 && Math.sin(x * 30) + y * 0.5 > 0.75) return mix(c, ink, 0.7);
+      if (mark === 'specks' && y > -0.5 && Math.sin(x * 71 + y * 4) * Math.sin(y * 9 + x * 23) > 0.38) return mix(c, ink, 0.8);
+      if (mark === 'beans' && y > -0.6 && y < 0.8 && Math.sin(x * 48 + Math.round(y * 3) * 1.6) > 0.55 && Math.cos(y * 9.4) > 0.1) return mix(c, ink, 0.85);
+      return c;
+    };
+    const fins = (pts, z, o = {}) => { const s = new THREE.Shape(); pts.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); s.closePath(); return part(new THREE.ExtrudeGeometry(s, { depth: 0.035, bevelEnabled: false }).translate(0, 0, -0.0175), fin, { m, p: [0, 0, z ?? 0], ...o }); };
+    const t = -L / 2, h = H / 2, o = [
+      part(body, side, { hit: true, m, paint }),
+      fins([[t + 0.12, 0.05], [t - 0.2, h * 0.95], [t - 0.12, 0], [t - 0.2, -h * 0.95], [t + 0.12, -0.05]], 0, { hit: true }),
+      fins([[-L * 0.12, -h * 0.75], [-L * 0.27, -h * 1.35], [-L * 0.31, -h * 0.55]]), fins([[L * 0.12, -h * 0.8], [L * 0.02, -h * 1.35], [-L * 0.02, -h * 0.8]]),
+    ];
+    if (rearDorsal) o.push(fins([[-L * 0.18, h * 0.7], [-L * 0.3, h * 1.5], [-L * 0.36, h * 0.5]]));
+    else {
+      if (spiny) { const p = [[L * 0.17, h * 0.75]]; for (let i = 0; i < 5; i++) { const x = L * (0.13 - i * 0.055); p.push([x, h * (1.55 - i * 0.07)], [x - L * 0.03, h * (1.25 - i * 0.05)]); } p.push([-L * 0.13, h * 0.7]); o.push(fins(p)); }
+      else o.push(fins([[L * 0.1, h * 0.8], [0, h * 1.5], [-L * 0.12, h * 0.75]]));
+      o.push(fins([[-L * 0.15, h * 0.7], [-L * 0.2, h * 1.35], [-L * 0.33, h * 0.5]]));
+    }
+    const ex = L * 0.35, z = W / 2 * Math.sqrt(1 - 0.49) * 0.98;
+    for (const s of [-1, 1]) o.push(
+      ball(0.058, gold ? '#fff3c4' : '#f2edd8', { s: [1, 1, 0.5], p: [ex, h * 0.24, s * z] }), ball(0.034, '#16140f', { s: [1, 1, 0.6], p: [ex + 0.008, h * 0.24, s * (z + 0.022)] }),
+      ball(0.13, fin, { s: [1.1, 0.5, 0.18], r: [s * 0.5, 0, 0.5], p: [L * 0.12, -h * 0.3, s * (W / 2 + 0.005)], m }),
+      pill(0.01, 0.1, ink, { r: [0, 0, Math.PI / 2 + 0.25], p: [L * 0.435, -h * 0.13, s * z * 0.62] }));
+    if (whisker) o.push(pill(0.014, 0.1, ink, { p: [L * 0.42, -h * 0.75, 0], r: [0, 0, 0.3] }));
+    if (plates) for (let i = 0; i < 9; i++) { const x = L * (0.26 - i * 0.075); o.push(part(new THREE.ConeGeometry(0.05, 0.09, 6), '#cbbd9a', { p: [x, h * (0.97 - Math.max(0, i - 4) * 0.08), 0] })); }
+    return o;
+  },
+  bucket() {
+    const o = [cyl(0.36, 0.29, 0.56, '#d8dee4', { hit: true, m: 'satin' }, 26), cyl(0.33, 0.33, 0.02, '#4f9db3', { p: [0, 0.285, 0] }, 26), ring(0.36, 0.03, '#b8c1ca', { r: [Math.PI / 2, 0, 0], p: [0, 0.28, 0], m: 'metal' }), cyl(0.342, 0.332, 0.12, '#c8372d', { p: [0, 0.02, 0] }, 26), ring(0.36, 0.018, '#8b949d', { p: [0, 0.27, 0], m: 'metal' }, Math.PI)];
+    for (const [x, z, a] of [[-0.12, 0.08, 0.4], [0.13, -0.05, 2], [0.02, 0.17, 3.4]]) o.push(ball(0.07, '#8fa0a8', { s: [1.7, 0.6, 0.5], r: [0, a, 0.35], p: [x, 0.31, z] }), ball(0.014, '#1b1b1b', { p: [x + Math.cos(a) * 0.08, 0.34, z - Math.sin(a) * 0.08 + 0.03] }));
+    return o;
+  },
+  tipup() {
+    return [box(1.0, 0.07, 0.13, '#b98149', { p: [0, -0.2, 0], hit: true }), box(0.13, 0.07, 0.8, '#a06a3a', { p: [0, -0.26, 0], hit: true }), cyl(0.11, 0.11, 0.1, '#33363c', { p: [0.1, -0.36, 0], r: [Math.PI / 2, 0, 0], hit: true }), cyl(0.045, 0.05, 0.62, '#b98149', { p: [-0.1, 0.12, 0], hit: true }), pill(0.012, 0.3, '#d7dde2', { p: [-0.1, 0.52, 0] }), box(0.34, 0.24, 0.03, '#ff5a1f', { p: [0.08, 0.56, 0], hit: true })];
+  },
+  auger() {
+    const o = [cyl(0.05, 0.05, 1.15, '#c9d0d8', { m: 'metal' }), cyl(0.07, 0.07, 0.72, '#c9d0d8', { p: [0, -0.2, 0], m: 'metal' }), box(0.62, 0.07, 0.09, '#2a2d33', { p: [0, 0.6, 0], hit: true }), box(0.2, 0.22, 0.2, '#e4473a', { p: [0, 0.46, 0], hit: true }), ball(0.055, '#e4473a', { p: [-0.32, 0.6, 0] }), ball(0.055, '#e4473a', { p: [0.32, 0.6, 0] })];
+    for (let i = 0; i < 72; i++) { o.push(box(0.2, 0.03, 0.06, '#eef2f6', { p: [0.1, 0, 0], r: [0.2, 0, 0], m: 'satin' })); const g = o.at(-1).geo; g.rotateY(i * 0.3); g.translate(0, 0.14 - i * 0.0102, 0); }
+    o.push(cyl(0.2, 0.2, 0.7, '#ffffff', { p: [0, -0.2, 0], hit: true })); o.at(-1).ghost = true;
+    return o;
+  },
+  hotdish() {
+    const o = [box(1.0, 0.26, 0.68, '#3f7fa6', { hit: true, m: 'satin' }), box(0.92, 0.04, 0.6, '#c98a3e', { p: [0, 0.13, 0] }), box(0.14, 0.06, 0.34, '#3f7fa6', { p: [0.56, 0.08, 0], hit: true, m: 'satin' }), box(0.14, 0.06, 0.34, '#3f7fa6', { p: [-0.56, 0.08, 0], hit: true, m: 'satin' })];
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) o.push(pill(0.052, 0.075, (r + c) % 3 ? '#e2a349' : '#d18f36', { r: [0, ((r * 5 + c * 3) % 4) * 0.12 - 0.18, Math.PI / 2], p: [-0.36 + c * 0.145, 0.185, -0.21 + r * 0.14] }));
+    return [...o, ...face('happy', 0.345, 0, 0.12)];
+  },
+  shack() {
+    const o = [box(0.84, 0.62, 0.7, '#a8432f', { p: [0, -0.1, 0], hit: true }), box(0.26, 0.44, 0.02, '#f1e7cf', { p: [-0.16, -0.18, 0.355] }), box(0.2, 0.2, 0.02, '#ffd257', { p: [0.21, -0.02, 0.355], m: 'glow' }), box(0.02, 0.2, 0.03, '#f1e7cf', { p: [0.21, -0.02, 0.36] }), box(1.0, 0.07, 0.86, '#6b4a34', { p: [0, -0.43, 0], hit: true }), cyl(0.05, 0.05, 0.36, '#3a3d44', { p: [0.24, 0.5, -0.12], hit: true }), cyl(0.075, 0.075, 0.05, '#3a3d44', { p: [0.24, 0.69, -0.12] }), ball(0.022, '#3a3d44', { p: [-0.07, -0.18, 0.37] })];
+    const s = new THREE.Shape(); s.moveTo(-0.52, 0.18); s.lineTo(0, 0.52); s.lineTo(0.52, 0.18); s.closePath(); o.push(part(new THREE.ExtrudeGeometry(s, { depth: 0.8, bevelEnabled: false }).translate(0, 0, -0.4), '#f4f8fb', { hit: true }));
+    for (let i = 0; i < 4; i++) o.push(box(0.845, 0.012, 0.705, '#8a3323', { p: [0, -0.32 + i * 0.13, 0] })); return o;
+  },
+
   // ---- Dumplings ----
   bun({ pleats = 12, h = 0.8, knot = 0.08, skin = '#f7dcae', scale = 1, gold, face: f = null } = {}) {
     const g = shaped(v => {
@@ -281,9 +346,10 @@ export function buildModel(item) {
   for (const q of parts) {
     const g = q.geo.index ? q.geo.toNonIndexed() : q.geo;
     if (q.hit) hulls.push(hullPoints(g));
+    if (q.ghost) continue; // A collider that is not drawn. It only fills in thin detail.
     c.set(q.color);
     const n = g.attributes.position.count, col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+    if (g.attributes.color) col.set(g.attributes.color.array); else for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
     const clean = new THREE.BufferGeometry();
     clean.setAttribute('position', g.attributes.position); clean.setAttribute('normal', g.attributes.normal);
     clean.setAttribute('color', new THREE.BufferAttribute(col, 3));

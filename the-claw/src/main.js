@@ -14,25 +14,31 @@ import { DispenserView, CRANK } from './render/dispenserView.js';
 import { moveFocus } from './ui/nav.js';
 
 const $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z), pick = a => a[Math.floor(Math.random() * a.length)];
-const GX = 13; // Where the dispenser stands.
+const GX = 7, BAY = [0, 14]; // Where the dispenser and the claw machines stand.
 const MISS = ['The claw returns empty. The goose saw everything.', 'So close. The claw has filed a report.', 'Nothing this time. The prizes are talking.', 'The claw needs a moment.', 'Management calls that a practice run.'];
 const WIN = ['A fine addition to the collection.', 'Cleared for display.', 'The empire expands.', 'Superior craftsmanship.'];
 
 async function start() {
   await Promise.all([ready(), ...['40px Shrikhand', '700 20px Rubik'].map(f => document.fonts.load(f).catch(() => {}))]);
   let storage = null; try { storage = window.localStorage; } catch { /* private mode */ }
-  const store = new Store(storage), input = new Input(), audio = new Audio(), view = new View($('gl')), stage = view.stage, def = MACHINES[0], station = STATIONS[0];
-  const cw = new ClawWorld(def), ctl = new ClawController(cw), clawView = new ClawView(cw), disp = new Dispenser(station), dispView = new DispenserView(disp);
-  view.scene.add(clawView.root, dispView.root); dispView.root.position.x = GX;
+  const store = new Store(storage), input = new Input(), audio = new Audio(), view = new View($('gl')), stage = view.stage, station = STATIONS[0];
+  const bays = MACHINES.map((def, i) => { const cw = new ClawWorld(def), view = new ClawView(cw); view.root.position.x = BAY[i]; return { def, cw, ctl: new ClawController(cw), view, x: BAY[i] }; });
+  // The machine being played. use() switches it.
+  let def, cw, ctl, bay; const use = b => { bay = b; ({ def, cw, ctl } = b); };
+  const disp = new Dispenser(station), dispView = new DispenserView(disp);
+  view.scene.add(...bays.map(b => b.view.root), dispView.root); dispView.root.position.x = GX;
 
   // ---- Stock the claw machine ----
   const spawn = () => { const inside = new Set(cw.prizes.map(p => p.id)), free = def.pool.filter(id => !inside.has(id)); cw.addPrize(pick(free.length ? free : def.pool), ...cw.dropSpot(Math.random)); };
-  const saveLayout = () => store.update(s => { s.claw.layout = cw.layout(); });
+  const saveLayout = () => store.update(s => { s.claw.layouts[def.id] = cw.layout(); });
   function restack() { while (cw.prizes.length) cw.removePrize(cw.prizes[0]); while (cw.prizes.length < def.stock) { spawn(); for (let i = 0; i < 50; i++) cw.step(); } for (let i = 0; i < 240; i++) cw.step(); sweepLost(); }
   // A prize knocked into the chute during a restack, or lost through a wall, is replaced.
   function sweepLost() { for (const p of [...cw.prizes]) { const t = p.body.translation(); if (t.y < -0.5 || Math.abs(t.x) > def.width / 2 + 0.3 || Math.abs(t.z) > def.depth / 2 + 0.3 || !(t.y < 9)) cw.removePrize(p); } }
-  if (store.s.claw.layout?.length) { cw.loadLayout(store.s.claw.layout); for (let i = 0; i < 60; i++) cw.step(); sweepLost(); while (cw.prizes.length < def.stock) { spawn(); for (let i = 0; i < 60; i++) cw.step(); } } else restack();
-  saveLayout();
+  for (const b of [...bays].reverse()) {
+    use(b); const saved = store.s.claw.layouts[def.id];
+    if (saved?.length) { cw.loadLayout(saved); for (let i = 0; i < 60; i++) cw.step(); sweepLost(); while (cw.prizes.length < def.stock) { spawn(); for (let i = 0; i < 60; i++) cw.step(); } } else restack();
+    saveLayout();
+  }
   if (store.s.gasha.capsule) disp.restore(store.s.gasha.capsule.color); if (store.s.gasha.credit) disp.unlocked = true;
 
   // ---- Small UI helpers ----
@@ -61,12 +67,14 @@ async function start() {
 
   // ---- Modes ----
   const home = { name: 'home', id: 'home', menu: true, world: true, focus: 'claw',
-    enter() { this.frame(true); }, frame(snap) { const g = document.activeElement?.dataset?.go === 'gasha'; view.aim(V(6.2 + (g ? 2.2 : -1.6), 6.6, 24), V(6.2 + (g ? 1.6 : -1.2), 5.1, 0), { width: innerWidth < innerHeight ? 18 : 19 }); view.lightOn(g ? GX : 0); },
+    enter() { this.frame(); }, frame() { const x = { iceshack: 1, claw: -1 }[document.activeElement?.dataset?.go] ?? 0; view.aim(V(7 + x * 2.5, 7.2, 30), V(7 + x * 0.8, 5.7, 0), { width: innerWidth < innerHeight ? 21 : 24.5 }); view.lightOn(7, 0, true); },
     update() { this.frame(); disp.update(1 / 60); }, action(a) { if (a === 'menu') go('settings'); } };
 
   const claw = { name: 'claw', id: 'claw', world: true, acc: 0, yaw: 0, goal: 0, result: [], pitch: 0,
-    enter() { $('clawName').textContent = def.name; const n = def.pool.filter(i => store.count(i)).length; $('clawInfo').textContent = `${def.cost} ticket a play\nGrip ${'●'.repeat(def.gripRating)}${'○'.repeat(5 - def.gripRating)}, always\n${n} of ${def.pool.length} prizes found`; this.hints(); this.gift(); if (!store.s.seenHelp) { store.update(s => { s.seenHelp = true; }); toast('Line up the ring over a prize, then lower. The red chute is yours.', 5200); } },
-    exit() { audio.motor(0); input.touch.x = input.touch.y = 0; this.goal = 0; saveLayout(); },
+    enter() { bays.forEach(b => { b.view.root.visible = true; }); $('clawName').textContent = def.name; const n = def.pool.filter(i => store.count(i)).length; $('clawInfo').textContent = `${def.cost} ticket a play\nGrip ${'●'.repeat(def.gripRating)}${'○'.repeat(5 - def.gripRating)}, always\n${n} of ${def.pool.length} prizes found`; this.hints(); this.gift(); if (!store.s.seenHelp) { store.update(s => { s.seenHelp = true; }); toast('Line up the ring over a prize, then lower. The red chute is yours.', 5200); } },
+    exit() { audio.motor(0); this.showAll(true); input.touch.x = input.touch.y = 0; this.goal = 0; saveLayout(); },
+    // From the side, the neighbors would block the view.
+    showAll(on) { for (const b of bays) b.view.root.visible = on || b === bay; dispView.root.visible = on; },
     gift() { const g = store.topUp(def.cost); if (g) toast(`Someone left ${g} tickets in the return slot. They are yours now.`, 3600); },
     hints() { const s = ctl.state; $('dropBtn').textContent = s === 'lower' ? 'Grab' : 'Lower'; $('dropBtn').disabled = ctl.busy && s !== 'lower'; hint($('clawHint'), s === 'lower' ? [['confirm', 'Grab now']] : [['move', 'Move'], ['confirm', 'Lower'], ['y', 'Side view'], ['x', 'Prizes'], ['back', 'Leave']]); $('clawHint').style.visibility = ctl.busy && s !== 'lower' ? 'hidden' : ''; },
     action(a) {
@@ -75,7 +83,7 @@ async function start() {
         if (ctl.overChute) { toast('That is the chute. Move over a prize first.'); return; }
         this.gift(); if (!store.spend(def.cost)) return; store.update(s => { s.claw.inPlay = def.cost; s.stats.plays++; }); this.result = []; pressed($('dropBtn')); audio.press(); ctl.lower();
       } else if (a === 'y') this.goal = this.goal ? 0 : 1.25; else if (ctl.busy) { if (a === 'back' || a === 'x' || a === 'menu') toast('The claw is working. One second.', 1200); }
-      else if (a === 'back') go('home'); else if (a === 'x') go('collection', { tab: 'claw' }); else if (a === 'menu') go('settings');
+      else if (a === 'back') go('home'); else if (a === 'x') go('collection', { tab: def.id }); else if (a === 'menu') go('settings');
     },
     finish() {
       store.update(s => { s.claw.inPlay = 0; }); sweepLost();
@@ -91,11 +99,11 @@ async function start() {
       this.yaw += (this.goal - this.yaw) * (1 - Math.exp(-dt * 8));
       while (this.acc >= STEP) { this.acc -= STEP; const was = ctl.state; ctl.step(axes); const won = cw.step(); if (won) for (const p of won) { cw.removePrize(p); if (was !== 'aim' || this.result.length) { this.result.push(p.id); audio.clunk(1); input.rumble(120, 0.8); } } if (was === 'release' && ctl.state === 'aim') { this.finish(); if (mode !== claw) return; } }
       if (this.settle > 0 && (this.settle -= dt) <= 0) { sweepLost(); saveLayout(); }
-      const v = cw.hub.linvel(); audio.motor(Math.hypot(v.x, v.y, v.z)); this.camera(); view.lightOn(0);
+      const v = cw.hub.linvel(); audio.motor(Math.hypot(v.x, v.y, v.z)); this.camera(); this.showAll(Math.abs(this.yaw) < 0.25); view.lightOn(bay.x);
     },
-    camera() { const y = this.yaw, d = 12.4; view.aim(V(Math.sin(y) * d, FLOOR + 5.6, Math.cos(y) * d), V(0, FLOOR + 1.95, 0), { width: 8.6 }); },
+    camera() { const y = this.yaw, d = 12.4; view.aim(V(bay.x + Math.sin(y) * d, FLOOR + 5.6, Math.cos(y) * d), V(bay.x, FLOOR + 1.95, 0), { width: 8.6 }); },
   };
-  ctl.onState = s => { claw.hints(); if (s === 'close') { audio.clunk(0.7); input.rumble(60, 0.5); } if (s === 'release') audio.clunk(0.5); };
+  for (const b of bays) b.ctl.onState = s => { claw.hints(); if (s === 'close') { audio.clunk(0.7); input.rumble(60, 0.5); } if (s === 'release') audio.clunk(0.5); };
 
   const gasha = { name: 'gasha', id: 'gasha', world: true, auto: false, clicks: 0,
     enter() { this.auto = false; const rows = RARITY_ORDER.map(r => `<tr><td><span class="dot" style="background:${RARITY[r].color}"></span>${RARITY[r].name}</td><td>${station.odds[r]}%</td></tr>`).join(''); const n = station.items.filter(i => store.count(i.id)).length; $('odds').innerHTML = `<b>What's inside</b><table>${rows}</table>${n} of ${station.items.length} found`; this.hints(); },
@@ -141,7 +149,7 @@ async function start() {
   const grabItem = e => { if (stage.down(e.clientX, e.clientY) === 'squish') { audio.squish(); input.rumble(18, 0.3); } }, dropItem = () => { if (stage.up() === 'squish') audio.boing(); };
   let ySquish = false; const squishKeys = () => { const h = input.held('y') && stage.softItem; if (h && !ySquish) { stage.pokeTop(); audio.squish(); input.rumble(30, 0.4); } else if (!h && ySquish) { stage.release(); audio.boing(); } ySquish = h; if (h) stage.squish.lean = input.stick.x; };
 
-  const collection = { name: 'collection', id: 'collection', menu: true, stage: true, tab: 'claw',
+  const collection = { name: 'collection', id: 'collection', menu: true, stage: true, tab: MACHINES[0].id,
     enter(arg, from) { if (from !== 'collection') this.back = from; if (arg?.tab) this.tab = arg.tab; this.sel = null; this.tabs(); this.fill(); this.select(this.list().find(id => store.count(id)) ?? this.list()[0], true); },
     exit() { stage.clear(); }, list() { return COLLECTIONS.find(c => c.id === this.tab).items; },
     tabs() { $('tabs').replaceChildren(...COLLECTIONS.map(c => { const b = btn(`${c.name} ${c.items.filter(i => store.count(i)).length}/${c.items.length}`, () => { this.tab = c.id; this.tabs(); this.fill(); this.select(this.list().find(id => store.count(id)) ?? this.list()[0], true); if (input.device !== 'touch') $('tabs').querySelector('.sel').focus(); }); b.classList.toggle('sel', c.id === this.tab); return b; })); },
@@ -149,7 +157,7 @@ async function start() {
     select(id, force) {
       if (id === this.sel && !force) return; this.sel = id; const item = ITEMS.get(id), n = store.count(id), claimed = n > 0; for (const c of $('grid').children) c.classList.toggle('sel', c.dataset.id === id); setTag($('cdTag'), item); const row = [];
       if (claimed) { stage.show(item, { hop: true }); $('cdName').textContent = item.name; $('cdText').textContent = item.text; if (n > 1) { const t = RARITY[item.rarity].trade; row.push(btn(`Trade an extra for ${t} token${t > 1 ? 's' : ''}`, () => { store.tradeDuplicate(id); audio.coin(); this.refresh(id); })); } }
-      else { stage.clear(); $('cdName').textContent = 'Not found yet'; const p = store.redeemPrice(id); if (p == null) $('cdText').textContent = 'It is somewhere in the claw machine.'; else { $('cdText').textContent = `Find it in a capsule, or claim it for ${p} tokens.`; const b = btn(`Claim for ${p} tokens`, () => { if (store.redeem(id)) { audio.win(true); this.refresh(id); } }, 'go'); b.disabled = store.s.tokens < p; row.push(b); } }
+      else { stage.clear(); $('cdName').textContent = 'Not found yet'; const p = store.redeemPrice(id); if (p == null) $('cdText').textContent = `It is somewhere in ${COLLECTIONS.find(c => c.id === this.tab).machine}.`; else { $('cdText').textContent = `Find it in a capsule, or claim it for ${p} tokens.`; const b = btn(`Claim for ${p} tokens`, () => { if (store.redeem(id)) { audio.win(true); this.refresh(id); } }, 'go'); b.disabled = store.s.tokens < p; row.push(b); } }
       $('cdBtns').replaceChildren(...row);
     },
     refresh(id) { this.tabs(); this.fill(); this.select(id, true); if (input.device !== 'touch') $('grid').querySelector(`[data-id="${id}"]`)?.focus(); },
@@ -164,12 +172,12 @@ async function start() {
   $('sRumble').onclick = () => { store.update(s => { s.settings.rumble = !s.settings.rumble; }); input.rumbleOn = store.s.settings.rumble; input.rumble(80, 0.6); settings.paint(); };
   $('sQuality').onclick = () => { store.update(s => { s.settings.quality = s.settings.quality === 'high' ? 'low' : 'high'; }); view.setQuality(store.s.settings.quality); settings.paint(); };
   $('sFull').onclick = () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => toast('Full screen is not available here.')); };
-  $('sErase').onclick = () => { if (!armed) { armed = 1; settings.paint(); return; } armed = 0; store.reset(); disp.take(); disp.unlocked = false; disp.turned = 0; restack(); saveLayout(); settings.paint(); toast('Save erased. The shelves are bare again.'); };
+  $('sErase').onclick = () => { if (!armed) { armed = 1; settings.paint(); return; } armed = 0; store.reset(); disp.take(); disp.unlocked = false; disp.turned = 0; for (const b of [...bays].reverse()) { use(b); restack(); saveLayout(); } settings.paint(); toast('Save erased. The shelves are bare again.'); };
 
   const MODES = { home, claw, gasha, reveal, collection, settings };
 
   // ---- Pointer wiring ----
-  for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => { audio.press(); go(b.dataset.go, b.dataset.go === 'collection' ? {} : undefined); };
+  for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => { audio.press(); const t = b.dataset.go; if (t === 'iceshack') { use(bays[1]); go('claw'); } else { if (t === 'claw') use(bays[0]); go(t, t === 'collection' ? {} : undefined); } };
   // Browsers skip `click` for a second finger, and a thumb is often still on the joystick.
   // So these buttons listen to pointer events, and to click only for keyboards and tests.
   const onTap = (b, when, fn) => { let at = -1e9; b.addEventListener(when, e => { if (e.button) return; const r = b.getBoundingClientRect(); if (b.disabled || e.clientX < r.left - 12 || e.clientX > r.right + 12 || e.clientY < r.top - 12 || e.clientY > r.bottom + 12) return; at = e.timeStamp; fn(); }); b.addEventListener('click', e => { if (e.timeStamp - at > 700) fn(); }); };
@@ -190,13 +198,13 @@ async function start() {
   addEventListener('visibilitychange', () => { if (document.hidden) { audio.motor(0); if (!ctl.busy) saveLayout(); audio.ctx?.suspend?.(); } else if (audio.ctx) audio.ctx.resume(); });
   const frame = dt => {
     time += dt; input.poll(performance.now()); mode.update(dt);
-    if (mode.world) { clawView.sync(time, { aiming: mode === claw && ctl.state === 'aim' || ctl.state === 'lower', axes: mode === claw ? input.axes : { x: 0, y: 0 } }); clawView.chase(time, ctl.busy); dispView.sync(time); }
+    if (mode.world) { for (const b of bays) { const on = mode === claw && b === bay; b.view.sync(time, { aiming: on && ['aim', 'lower'].includes(ctl.state), axes: on ? input.axes : { x: 0, y: 0 } }); b.view.chase(time, b.ctl.busy); } dispView.sync(time); }
     view.render(dt, { world: !!mode.world, stage: !!mode.stage });
   };
-  go('home'); view.aim(V(4.6, 6.6, 24), V(5, 5.1, 0), { width: 19, snap: true });
+  go('home'); view.cam.position.copy(view.pos); view.at.copy(view.look);
   let last = performance.now(), run = true; const loop = n => { if (run) { const dt = Math.min(0.1, (n - last) / 1000); last = n; frame(dt); } requestAnimationFrame(loop); };
   frame(1 / 60); $('boot').classList.add('gone'); requestAnimationFrame(loop);
   // Handle for automated tests and for poking around in the console.
-  globalThis.theClaw = { store, cw, ctl, disp, view, stage, input, go, frame, pause: v => { run = !v; }, get mode() { return mode.name; } };
+  globalThis.theClaw = { store, get cw() { return cw; }, get ctl() { return ctl; }, bays, use, disp, view, stage, input, go, frame, pause: v => { run = !v; }, get mode() { return mode.name; } };
 }
 start().catch(e => { console.error(e); document.querySelector('#boot p').textContent = 'The arcade could not start. ' + (e?.message ?? e); });

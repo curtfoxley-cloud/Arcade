@@ -23,7 +23,7 @@ export function attempt(cw, ctl, goal, off = [0, 0]) {
 if (process.argv[1] === new URL(import.meta.url).pathname) {
   await ready(); const stats = {}; let n = 0, w = 0, multi = 0; const t0 = performance.now(); let maxStep = 0;
   for (let seed = 1; seed <= +(process.argv[2]||8); seed++) {
-    const D = structuredClone(MACHINES[0]); for (const kv of process.argv.slice(3)) { const [k, v] = kv.split('='); (k in D ? D : D.claw)[k] = +v; } const cw = new ClawWorld(D), r = rng(seed); fill(cw, r); const ctl = new ClawController(cw);
+    const D = structuredClone(MACHINES[+(process.env.M ?? 0)]); for (const kv of process.argv.slice(3)) { const [k, v] = kv.split('='); (k in D ? D : D.claw)[k] = +v; } const cw = new ClawWorld(D), r = rng(seed); fill(cw, r); const ctl = new ClawController(cw);
     for (let a = 0; a < 12 && cw.prizes.length; a++) {
       // Humans go for something near the top of the pile that is not against the glass.
       const c = cw.prizes.filter(p => { const t = p.body.translation(); return Math.abs(t.x) < 2.5 && Math.abs(t.z) < 1.6; });

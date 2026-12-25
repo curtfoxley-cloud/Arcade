@@ -22,7 +22,7 @@ export class Stage {
     const model = buildModel(item), soft = item.source !== 'claw'; this.item = item; this.softItem = soft; this.squish = new Squish(item.squish);
     this.mesh = meshFor(model, 1, k => soft ? dented(k, this.u) : MAT[k]); this.fit = 1.45 / Math.max(model.size.x, model.size.y, model.size.z * 0.9); this.mesh.scale.setScalar(this.fit); this.mesh.position.set(-model.center.x * this.fit, -model.minY * this.fit, -model.center.z * this.fit); this.half = model.size.y * this.fit / 2; this.model = model;
     // Pivot sits on the plinth so squishing flattens onto it.
-    this.pivot = new THREE.Group(); this.pivot.add(this.mesh); this.pivot.position.y = -this.half; this.holder.add(this.pivot); this.yaw = soft ? 0 : 0.5; this.pitch = 0; this.vyaw = 0; this.grow = 1; this.u.uDepth.value = 0;
+    this.pivot = new THREE.Group(); this.pivot.add(this.mesh); this.pivot.position.y = -this.half; this.holder.add(this.pivot); this.age = 0; this.yaw = soft ? 0 : -0.4; this.pitch = 0; this.vyaw = 0; this.grow = 1; this.u.uDepth.value = 0;
     this.rays.material.color.set(RARITY[item.rarity].color);
   }
   show(item, { hop = true } = {}) { this.clear(); this.#put(item); if (hop) { this.grow = 0.3; this.squish.kick(-5); } }
@@ -54,8 +54,8 @@ export class Stage {
     this.rays.rotation.z = t * 0.12; const base = -(this.half ?? 0.6); this.foot.position.y = base - 0.09; this.rim.position.y = base - 0.02; this.shadow.position.y = base + 0.005;
     if (this.capsule) { const w = this.twist; this.capsule.top.rotation.y = w * Math.PI * 1.5; this.capsule.top.position.y = w * 0.035; this.capsule.rotation.z = Math.sin(t * 40) * 0.025 * w; this.capsule.position.y = base + 0.81; this.shadow.scale.setScalar(1.1); }
     if (this.item && !this.capsule) {
-      const s = this.squish; s.update(dt); this.grow += (1 - this.grow) * Math.min(1, dt * 9); const g = this.grow; this.vyaw *= Math.exp(-dt * 3); this.yaw += this.vyaw * dt + turn * dt * 2.6; const xz = s.scaleXZ * g;
-      this.pivot.scale.set(xz, s.scaleY * g, xz); this.pivot.rotation.set(this.pitch, this.yaw + (this.softItem || this.mode ? 0 : t * 0.35), -s.x * 0.7); this.pivot.position.x = s.x * 0.25; this.u.uDepth.value = Math.max(-0.1, s.poke) * 0.28 * (this.item.squish?.soft ?? 0) / this.fit * 1.4; this.shadow.scale.setScalar(xz * 1.05);
+      const s = this.squish; s.update(dt); if (!this.mode) this.age += dt; this.grow += (1 - this.grow) * Math.min(1, dt * 9); const g = this.grow; this.vyaw *= Math.exp(-dt * 3); this.yaw += this.vyaw * dt + turn * dt * 2.6; const xz = s.scaleXZ * g;
+      this.pivot.scale.set(xz, s.scaleY * g, xz); this.pivot.rotation.set(this.pitch, this.yaw + (this.softItem ? 0 : Math.sin(this.age * 0.7) * 0.5), -s.x * 0.7); this.pivot.position.x = s.x * 0.25; this.u.uDepth.value = Math.max(-0.1, s.poke) * 0.28 * (this.item.squish?.soft ?? 0) / this.fit * 1.4; this.shadow.scale.setScalar(xz * 1.05);
     }
     for (const b of this.bits) { b.v.y -= 11 * dt; b.m.position.addScaledVector(b.v, dt); b.m.rotation.z -= b.w * dt; b.m.rotation.x += b.w * 0.5 * dt; }
   }

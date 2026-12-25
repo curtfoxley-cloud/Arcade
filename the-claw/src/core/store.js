@@ -4,7 +4,7 @@ import { RARITY } from '../data/rarity.js';
 const KEY = 'the-claw.save';
 const fresh = () => ({
   v: 1, tickets: 15, tokens: 0, items: {},
-  claw: { layout: null, inPlay: 0 },
+  claw: { layouts: {}, inPlay: 0 },
   gasha: { credit: null, capsule: null },
   settings: { volume: 0.7, rumble: true, quality: 'high' },
   stats: { plays: 0, wins: 0, capsules: 0 }, seenHelp: false,
@@ -22,6 +22,8 @@ export class Store {
   static migrate(d) {
     const f = fresh(); const s = { ...f, ...d };
     for (const k of ['claw', 'gasha', 'settings', 'stats']) s[k] = { ...f[k], ...d[k] };
+    // The first version had one machine and one layout.
+    if (s.claw.layout) s.claw.layouts = { northstar: s.claw.layout, ...s.claw.layouts }; delete s.claw.layout;
     s.items = Object.fromEntries(Object.entries(d.items ?? {}).filter(([id, n]) => ITEMS.has(id) && n > 0));
     for (const k of ['tickets', 'tokens']) s[k] = Number.isFinite(s[k]) ? Math.max(0, Math.floor(s[k])) : f[k];
     return s;
