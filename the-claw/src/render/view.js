@@ -19,7 +19,7 @@ export class View {
   resize() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, this.quality === 'high' ? 1.75 : 1)); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
   // Aim the camera. Narrow screens step back so the machine still fits.
   aim(pos, look, { width = 9, snap = false } = {}) { const dir = pos.clone().sub(look), dist = dir.length(), need = width / (2 * Math.tan(this.cam.fov * Math.PI / 360) * this.cam.aspect); this.pos.copy(look).addScaledVector(dir, Math.max(1, need / dist)); this.look.copy(look); if (snap) { this.cam.position.copy(this.pos); this.at.copy(this.look); } }
-  lightOn(x, z = 0, wide = false) { if (wide !== this.wide) { this.wide = wide; const s = this.key.shadow.camera, k = wide ? 2.4 : 1; s.left = -5 * k; s.right = 5 * k; s.top = wide ? 9 : 7; s.updateProjectionMatrix(); } this.key.position.set(x + 4, 17, z + 9); this.key.target.position.set(x, 4, z); }
+  lightOn(x, z = 0, wide = false) { if (wide !== this.wide) { this.wide = wide; const s = this.key.shadow.camera, k = wide ? 3 : 1; s.left = -5 * k; s.right = 5 * k; s.top = wide ? 9 : 7; s.updateProjectionMatrix(); } this.key.position.set(x + 4, 17, z + 9); this.key.target.position.set(x, 4, z); }
   render(dt, { world = true, stage = false } = {}) {
     const k = 1 - Math.exp(-dt * 6); this.cam.position.lerp(this.pos, k); this.at.lerp(this.look, k); this.cam.lookAt(this.at); const far = this.cam.position.distanceTo(this.at); this.scene.fog.near = far + 3; this.scene.fog.far = far + 42; this.r.clear(); if (world) this.r.render(this.scene, this.cam); if (stage) { this.r.clearDepth(); this.r.render(this.stage.scene, this.stage.cam); }
   }

@@ -14,19 +14,21 @@ import { DispenserView, CRANK } from './render/dispenserView.js';
 import { moveFocus } from './ui/nav.js';
 
 const $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z), pick = a => a[Math.floor(Math.random() * a.length)];
-const GX = 7, BAY = [0, 14]; // Where the dispenser and the claw machines stand.
+const BAY = [0, 14], STALL = [7, 21], MID = 9.6; // Where the claw machines and gashapon stations stand.
 const MISS = ['The claw returns empty. The goose saw everything.', 'So close. The claw has filed a report.', 'Nothing this time. The prizes are talking.', 'The claw needs a moment.', 'Management calls that a practice run.'];
 const WIN = ['A fine addition to the collection.', 'Cleared for display.', 'The empire expands.', 'Superior craftsmanship.'];
 
 async function start() {
   await Promise.all([ready(), ...['40px Shrikhand', '700 20px Rubik'].map(f => document.fonts.load(f).catch(() => {}))]);
   let storage = null; try { storage = window.localStorage; } catch { /* private mode */ }
-  const store = new Store(storage), input = new Input(), audio = new Audio(), view = new View($('gl')), stage = view.stage, station = STATIONS[0];
+  const store = new Store(storage), input = new Input(), audio = new Audio(), view = new View($('gl')), stage = view.stage;
   const bays = MACHINES.map((def, i) => { const cw = new ClawWorld(def), view = new ClawView(cw); view.root.position.x = BAY[i]; return { def, cw, ctl: new ClawController(cw), view, x: BAY[i] }; });
   // The machine being played. use() switches it.
   let def, cw, ctl, bay; const use = b => { bay = b; ({ def, cw, ctl } = b); };
-  const disp = new Dispenser(station), dispView = new DispenserView(disp);
-  view.scene.add(...bays.map(b => b.view.root), dispView.root); dispView.root.position.x = GX;
+  const stalls = STATIONS.map((station, i) => { const disp = new Dispenser(station), view = new DispenserView(disp); view.root.position.x = STALL[i]; return { station, disp, view, x: STALL[i] }; });
+  let station, disp, stall; const useStall = q => { stall = q; ({ station, disp } = q); }; useStall(stalls[0]);
+  const held = () => store.s.gasha[station.id];
+  view.scene.add(...bays.map(b => b.view.root), ...stalls.map(q => q.view.root));
 
   // ---- Stock the claw machine ----
   const spawn = () => { const inside = new Set(cw.prizes.map(p => p.id)), free = def.pool.filter(id => !inside.has(id)); cw.addPrize(pick(free.length ? free : def.pool), ...cw.dropSpot(Math.random)); };
@@ -39,7 +41,7 @@ async function start() {
     if (saved?.length) { cw.loadLayout(saved); for (let i = 0; i < 60; i++) cw.step(); sweepLost(); while (cw.prizes.length < def.stock) { spawn(); for (let i = 0; i < 60; i++) cw.step(); } } else restack();
     saveLayout();
   }
-  if (store.s.gasha.capsule) disp.restore(store.s.gasha.capsule.color); if (store.s.gasha.credit) disp.unlocked = true;
+  for (const q of stalls) { const g = store.s.gasha[q.station.id]; if (g.capsule) q.disp.restore(g.capsule.color); if (g.credit) q.disp.unlocked = true; }
 
   // ---- Small UI helpers ----
   let mode = null, time = 0, toastT; const pressed = b => { b.classList.add('down'); setTimeout(() => b.classList.remove('down'), 120); };
@@ -67,14 +69,14 @@ async function start() {
 
   // ---- Modes ----
   const home = { name: 'home', id: 'home', menu: true, world: true, focus: 'claw',
-    enter() { this.frame(); }, frame() { const x = { iceshack: 1, claw: -1 }[document.activeElement?.dataset?.go] ?? 0; view.aim(V(7 + x * 2.5, 7.2, 30), V(7 + x * 0.8, 5.7, 0), { width: innerWidth < innerHeight ? 21 : 24.5 }); view.lightOn(7, 0, true); },
-    update() { this.frame(); disp.update(1 / 60); }, action(a) { if (a === 'menu') go('settings'); } };
+    enter() { this.frame(); }, frame() { const x = { iceshack: 0.5, northwoods: 1, gasha: -0.5, claw: -1 }[document.activeElement?.dataset?.go] ?? 0; view.aim(V(MID + x * 2.5, 7.2, 31), V(MID + x * 0.8, 5.7, 0), { width: innerWidth < innerHeight ? 27 : 31 }); view.lightOn(MID, 0, true); },
+    update() { this.frame(); for (const q of stalls) q.disp.update(1 / 60); }, action(a) { if (a === 'menu') go('settings'); } };
 
   const claw = { name: 'claw', id: 'claw', world: true, acc: 0, yaw: 0, goal: 0, result: [], pitch: 0,
     enter() { bays.forEach(b => { b.view.root.visible = true; }); $('clawName').textContent = def.name; const n = def.pool.filter(i => store.count(i)).length; $('clawInfo').textContent = `${def.cost} ticket a play\nGrip ${'●'.repeat(def.gripRating)}${'○'.repeat(5 - def.gripRating)}, always\n${n} of ${def.pool.length} prizes found`; this.hints(); this.gift(); if (!store.s.seenHelp) { store.update(s => { s.seenHelp = true; }); toast('Line up the ring over a prize, then lower. The red chute is yours.', 5200); } },
     exit() { audio.motor(0); this.showAll(true); input.touch.x = input.touch.y = 0; this.goal = 0; saveLayout(); },
     // From the side, the neighbors would block the view.
-    showAll(on) { for (const b of bays) b.view.root.visible = on || b === bay; dispView.root.visible = on; },
+    showAll(on) { for (const b of bays) b.view.root.visible = on || b === bay; for (const q of stalls) q.view.root.visible = on; },
     gift() { const g = store.topUp(def.cost); if (g) toast(`Someone left ${g} tickets in the return slot. They are yours now.`, 3600); },
     hints() { const s = ctl.state; $('dropBtn').textContent = s === 'lower' ? 'Grab' : 'Lower'; $('dropBtn').disabled = ctl.busy && s !== 'lower'; hint($('clawHint'), s === 'lower' ? [['confirm', 'Grab now']] : [['move', 'Move'], ['confirm', 'Lower'], ['y', 'Side view'], ['x', 'Prizes'], ['back', 'Leave']]); $('clawHint').style.visibility = ctl.busy && s !== 'lower' ? 'hidden' : ''; },
     action(a) {
@@ -108,38 +110,38 @@ async function start() {
   const gasha = { name: 'gasha', id: 'gasha', world: true, auto: false, clicks: 0,
     enter() { this.auto = false; const rows = RARITY_ORDER.map(r => `<tr><td><span class="dot" style="background:${RARITY[r].color}"></span>${RARITY[r].name}</td><td>${station.odds[r]}%</td></tr>`).join(''); const n = station.items.filter(i => store.count(i.id)).length; $('odds').innerHTML = `<b>What's inside</b><table>${rows}</table>${n} of ${station.items.length} found`; this.hints(); },
     exit() { this.auto = false; this.drag = null; },
-    get phase() { return store.s.gasha.capsule ? (disp.landed ? 'open' : 'falling') : disp.unlocked ? 'crank' : 'pay'; },
+    get phase() { return held().capsule ? (disp.landed ? 'open' : 'falling') : disp.unlocked ? 'crank' : 'pay'; },
     hints() { const p = this.phase, b = $('gashaBtn'); b.textContent = { pay: `Insert ${station.cost} tickets`, crank: 'Hold to turn', falling: 'Here it comes', open: 'Open capsule' }[p]; b.disabled = p === 'falling'; const h = $('gashaHint'); h.classList.toggle('keep', p === 'crank'); if (p === 'crank' && input.device === 'touch') h.textContent = 'Drag the crank around, or hold the button'; else hint(h, [['confirm', { pay: 'Insert tickets', crank: 'Hold to turn the crank', falling: 'Wait for it', open: 'Open capsule' }[p]], ['x', 'Catalogue'], ['back', 'Leave']]); },
     action(a) {
       if (a === 'confirm') { const p = this.phase; if (p === 'pay') this.pay(); else if (p === 'open') this.open(); } else if (a === 'back') go('home'); else if (a === 'x') go('collection', { tab: station.id }); else if (a === 'menu') go('settings');
     },
-    pay() { if (!store.spend(station.cost)) { toast(`You need ${station.cost} tickets. The claw machine pays out for every win.`, 3400); audio.miss(); return; } store.update(s => { s.gasha.credit = station.id; }); disp.unlocked = true; this.hold = true; audio.coin(); this.hints(); },
+    pay() { if (!store.spend(station.cost)) { toast(`You need ${station.cost} tickets. The claw machines pay out for every win.`, 3400); audio.miss(); return; } store.update(s => { s.gasha[station.id].credit = true; }); disp.unlocked = true; this.hold = true; audio.coin(); this.hints(); },
     turn(rad) { const n = Math.floor(disp.angle / 0.35); const done = disp.turn(rad); if (Math.floor(disp.angle / 0.35) !== n) { audio.ratchet(); input.rumble(12, 0.25); }
-      if (done) { const item = draw(station); store.update(s => { s.gasha.credit = null; s.gasha.capsule = { id: item.id, color: disp.out.color }; s.stats.capsules++; }); audio.clunk(1); input.rumble(80, 0.7); this.hints(); } },
-    open() { const c = store.s.gasha.capsule; disp.take(); go('reveal', { capsule: { item: ITEMS.get(c.id), color: c.color }, back: 'gasha' }); },
+      if (done) { const item = draw(station); store.update(s => { s.gasha[station.id].credit = false; s.gasha[station.id].capsule = { id: item.id, color: disp.out.color }; s.stats.capsules++; }); audio.clunk(1); input.rumble(80, 0.7); this.hints(); } },
+    open() { const c = held().capsule; disp.take(); go('reveal', { capsule: { item: ITEMS.get(c.id), color: c.color }, back: 'gasha' }); },
     update(dt) {
-      if (this.phase === 'crank') { const held = input.held('confirm'); if (!held && !this.auto) this.hold = false; if ((held && !this.hold) || this.auto) this.turn(dt * 4.6);
+      if (this.phase === 'crank') { const down = input.held('confirm'); if (!down && !this.auto) this.hold = false; if ((down && !this.hold) || this.auto) this.turn(dt * 4.6);
         const s = input.stick; if (Math.hypot(s.x, s.y) > 0.6) { const a = Math.atan2(s.y, s.x); if (this.sa != null) { const d = Math.atan2(Math.sin(a - this.sa), Math.cos(a - this.sa)); if (d > 0) this.turn(d); } this.sa = a; } else this.sa = null; }
       if (disp.update(dt) === 'landed') { audio.tap(1.4); this.hints(); }
-      view.aim(V(GX + 0.6, 5.7, 12.6), V(GX, 4.55, 0), { width: 6.4 }); view.lightOn(GX);
+      view.aim(V(stall.x + 0.6, 5.7, 12.6), V(stall.x, 4.55, 0), { width: 6.4 }); view.lightOn(stall.x);
     },
-    angleAt(e) { const [x, y] = view.project(V(GX + CRANK.x, CRANK.y, CRANK.z)); return { a: Math.atan2(e.clientY - y, e.clientX - x), r: Math.hypot(e.clientX - x, e.clientY - y) }; },
-    down(e) { const q = this.angleAt(e); if (this.phase === 'crank' && q.r < innerHeight * 0.24) this.drag = q.a; else if (this.phase === 'open') { const [x, y] = view.project(V(GX, 2, 1.8)); if (Math.hypot(e.clientX - x, e.clientY - y) < innerHeight * 0.13) this.open(); } },
+    angleAt(e) { const [x, y] = view.project(V(stall.x + CRANK.x, CRANK.y, CRANK.z)); return { a: Math.atan2(e.clientY - y, e.clientX - x), r: Math.hypot(e.clientX - x, e.clientY - y) }; },
+    down(e) { const q = this.angleAt(e); if (this.phase === 'crank' && q.r < innerHeight * 0.24) this.drag = q.a; else if (this.phase === 'open') { const [x, y] = view.project(V(stall.x, 2, 1.8)); if (Math.hypot(e.clientX - x, e.clientY - y) < innerHeight * 0.13) this.open(); } },
     move(e) { if (this.drag == null) return; const { a } = this.angleAt(e), d = Math.atan2(Math.sin(a - this.drag), Math.cos(a - this.drag)); if (d > 0) this.turn(d); this.drag = a; }, up() { this.drag = null; },
   };
 
   const reveal = { name: 'reveal', id: 'reveal', world: true, stage: true,
-    enter({ queue, capsule, back }) { this.back = back; this.queue = queue ?? []; this.cap = capsule; this.path = 0; this.menu = !capsule; if (capsule) { stage.showCapsule(capsule.item, capsule.color); $('rvTag').textContent = station.name; $('rvTag').style.color = ''; $('rvName').textContent = 'Twist it open'; $('rvText').textContent = ''; $('rvGain').textContent = ''; $('rvBtns').replaceChildren(); this.waitUp = input.held('confirm'); this.hints(); } else this.next(); this.slot(); },
+    enter({ queue, capsule, back }) { this.back = back; this.queue = queue ?? []; this.cap = capsule; this.path = 0; this.menu = !capsule; if (capsule) { stage.showCapsule(capsule.item, capsule.color, station.look.capsule); $('rvTag').textContent = station.name; $('rvTag').style.color = ''; $('rvName').textContent = 'Twist it open'; $('rvText').textContent = ''; $('rvGain').textContent = ''; $('rvBtns').replaceChildren(); this.waitUp = input.held('confirm'); this.hints(); } else this.next(); this.slot(); },
     exit() { stage.clear(); },
     slot() { stage.layout($('reveal').querySelector('.slot').getBoundingClientRect(), innerWidth, innerHeight); },
-    hints() { const t = input.device === 'touch', k = keyName.confirm[input.device === 'pad' ? 0 : 1]; $('rvHint').textContent = this.cap ? (t ? 'Drag across the capsule to twist it.' : `Hold ${k}, or drag, to twist it.`) : this.cur?.source === 'claw' ? (t ? 'Drag to turn it.' : 'Drag, or use the right stick or Q and E, to turn it.') : (t ? 'Press it. Go on.' : `Click it, or hold ${keyName.y[input.device === 'pad' ? 0 : 1]}, to squish.`); },
+    hints() { const t = input.device === 'touch', k = keyName.confirm[input.device === 'pad' ? 0 : 1]; $('rvHint').textContent = this.cap ? (t ? 'Drag across the capsule to twist it.' : `Hold ${k}, or drag, to twist it.`) : !this.cur?.squish ? (t ? 'Drag to turn it.' : 'Drag, or use the right stick or Q and E, to turn it.') : (t ? 'Press it. Go on.' : `Click it, or hold ${keyName.y[input.device === 'pad' ? 0 : 1]}, to squish.`); },
     next() { const q = this.queue.shift(); stage.show(q.item); this.present(q); },
     present({ item, isNew, gain }) {
       this.cur = item; setTag($('rvTag'), item); if (isNew) $('rvTag').textContent += ', new'; $('rvName').textContent = item.name; $('rvText').textContent = item.text; $('rvGain').textContent = gain ?? ''; audio.win(RARITY_ORDER.indexOf(item.rarity) > 1); input.rumble(150, 0.6);
       const b = []; if (this.back === 'gasha') b.push(btn('Another capsule', () => { go('gasha'); if (gasha.phase === 'pay') gasha.pay(); }), btn('Done', () => go('gasha'), 'go')); else b.push(btn(this.queue.length ? 'Next prize' : pick(['Keep it', 'Obviously mine', 'Onward']), () => this.queue.length ? this.next() : go('claw'), 'go'));
       $('rvBtns').replaceChildren(...b); this.menu = true; this.hints(); if (input.device !== 'touch') b.at(-1).focus();
     },
-    pop() { const { item } = this.cap; this.cap = null; const isNew = store.collect(item.id); store.update(s => { s.gasha.capsule = null; }); stage.pop(); audio.pop(); audio.boing(); this.present({ item, isNew, gain: isNew ? '' : `You have ${store.count(item.id)}. Trade extras for tokens in your collection.` }); },
+    pop() { const { item } = this.cap; this.cap = null; const isNew = store.collect(item.id); store.update(s => { s.gasha[station.id].capsule = null; }); stage.pop(); audio.pop(); audio.boing(); this.present({ item, isNew, gain: isNew ? '' : `You have ${store.count(item.id)}. Trade extras for tokens in your collection.` }); },
     action(a) { if (a === 'back' && !this.cap) { if (this.queue.length) this.next(); else go(this.back); } },
     twist(n) { const p = Math.floor(this.path * 9); this.path += n; if (Math.floor(this.path * 9) !== p) { audio.ratchet(); input.rumble(10, 0.2); } stage.setTwist(Math.min(1, this.path)); if (this.path >= 1) this.pop(); },
     update(dt) { this.slot(); if (this.cap) { const h = input.held('confirm'); if (!h) this.waitUp = false; else if (!this.waitUp) this.twist(dt * 1.1); } else squishKeys(); stage.update(dt, time, turnAxis()); },
@@ -172,15 +174,17 @@ async function start() {
   $('sRumble').onclick = () => { store.update(s => { s.settings.rumble = !s.settings.rumble; }); input.rumbleOn = store.s.settings.rumble; input.rumble(80, 0.6); settings.paint(); };
   $('sQuality').onclick = () => { store.update(s => { s.settings.quality = s.settings.quality === 'high' ? 'low' : 'high'; }); view.setQuality(store.s.settings.quality); settings.paint(); };
   $('sFull').onclick = () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => toast('Full screen is not available here.')); };
-  $('sErase').onclick = () => { if (!armed) { armed = 1; settings.paint(); return; } armed = 0; store.reset(); disp.take(); disp.unlocked = false; disp.turned = 0; for (const b of [...bays].reverse()) { use(b); restack(); saveLayout(); } settings.paint(); toast('Save erased. The shelves are bare again.'); };
+  $('sErase').onclick = () => { if (!armed) { armed = 1; settings.paint(); return; } armed = 0; store.reset(); for (const { disp: d } of stalls) { d.take(); d.unlocked = false; d.turned = 0; } for (const b of [...bays].reverse()) { use(b); restack(); saveLayout(); } settings.paint(); toast('Save erased. The shelves are bare again.'); };
 
   const MODES = { home, claw, gasha, reveal, collection, settings };
 
   // ---- Pointer wiring ----
-  for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => { audio.press(); const t = b.dataset.go; if (t === 'iceshack') { use(bays[1]); go('claw'); } else { if (t === 'claw') use(bays[0]); go(t, t === 'collection' ? {} : undefined); } };
+  for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => { audio.press(); const t = b.dataset.go; if (t === 'iceshack') { use(bays[1]); go('claw'); } else if (t === 'northwoods') { useStall(stalls[1]); go('gasha'); } else { if (t === 'claw') use(bays[0]); if (t === 'gasha') useStall(stalls[0]); go(t, t === 'collection' ? {} : undefined); } };
   // Browsers skip `click` for a second finger, and a thumb is often still on the joystick.
-  // So these buttons listen to pointer events, and to click only for keyboards and tests.
-  const onTap = (b, when, fn) => { let at = -1e9; b.addEventListener(when, e => { if (e.button) return; const r = b.getBoundingClientRect(); if (b.disabled || e.clientX < r.left - 12 || e.clientX > r.right + 12 || e.clientY < r.top - 12 || e.clientY > r.bottom + 12) return; at = e.timeStamp; fn(); }); b.addEventListener('click', e => { if (e.timeStamp - at > 700) fn(); }); };
+  // So these buttons listen to pointer events, and to click only when no pointer made it (detail 0).
+  // The browser's own click then lands on whatever the next screen has there, so it is swallowed.
+  let ghost = -1e9; addEventListener('click', e => { if (e.isTrusted && e.detail && e.timeStamp - ghost < 600) { e.stopImmediatePropagation(); e.preventDefault(); } ghost = -1e9; }, true);
+  const onTap = (b, when, fn) => { b.addEventListener(when, e => { if (e.button) return; const r = b.getBoundingClientRect(); if (b.disabled || e.clientX < r.left - 12 || e.clientX > r.right + 12 || e.clientY < r.top - 12 || e.clientY > r.bottom + 12) return; ghost = e.timeStamp; fn(); }); b.addEventListener('click', e => { if (!e.detail) fn(); }); };
   for (const b of document.querySelectorAll('[data-act]')) onTap(b, b.id === 'dropBtn' ? 'pointerdown' : 'pointerup', () => { if (b.id !== 'dropBtn') audio.ui(); mode.action(b.dataset.act); });
   const gb = $('gashaBtn'); gb.onclick = () => { if (gasha.phase !== 'crank') gasha.action('confirm'); };
   gb.onpointerdown = () => { if (gasha.phase === 'crank') gasha.auto = true; }; for (const e of ['pointerup', 'pointercancel', 'pointerleave']) gb.addEventListener(e, () => { gasha.auto = false; });
@@ -198,13 +202,13 @@ async function start() {
   addEventListener('visibilitychange', () => { if (document.hidden) { audio.motor(0); if (!ctl.busy) saveLayout(); audio.ctx?.suspend?.(); } else if (audio.ctx) audio.ctx.resume(); });
   const frame = dt => {
     time += dt; input.poll(performance.now()); mode.update(dt);
-    if (mode.world) { for (const b of bays) { const on = mode === claw && b === bay; b.view.sync(time, { aiming: on && ['aim', 'lower'].includes(ctl.state), axes: on ? input.axes : { x: 0, y: 0 } }); b.view.chase(time, b.ctl.busy); } dispView.sync(time); }
+    if (mode.world) { for (const b of bays) { const on = mode === claw && b === bay; b.view.sync(time, { aiming: on && ['aim', 'lower'].includes(ctl.state), axes: on ? input.axes : { x: 0, y: 0 } }); b.view.chase(time, b.ctl.busy); } for (const q of stalls) q.view.sync(time); }
     view.render(dt, { world: !!mode.world, stage: !!mode.stage });
   };
   go('home'); view.cam.position.copy(view.pos); view.at.copy(view.look);
   let last = performance.now(), run = true; const loop = n => { if (run) { const dt = Math.min(0.1, (n - last) / 1000); last = n; frame(dt); } requestAnimationFrame(loop); };
   frame(1 / 60); $('boot').classList.add('gone'); requestAnimationFrame(loop);
   // Handle for automated tests and for poking around in the console.
-  globalThis.theClaw = { store, get cw() { return cw; }, get ctl() { return ctl; }, bays, use, disp, view, stage, input, go, frame, pause: v => { run = !v; }, get mode() { return mode.name; } };
+  globalThis.theClaw = { store, get cw() { return cw; }, get ctl() { return ctl; }, bays, use, stalls, useStall, get disp() { return disp; }, view, stage, input, go, frame, pause: v => { run = !v; }, get mode() { return mode.name; } };
 }
 start().catch(e => { console.error(e); document.querySelector('#boot p').textContent = 'The arcade could not start. ' + (e?.message ?? e); });

@@ -22,11 +22,11 @@ export function buildRoom() {
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 6.3), new THREE.MeshBasicMaterial({ transparent: true, map: canvasTex(840, 630, (c, w) => {
     c.textAlign = 'center'; c.lineJoin = 'round';
     for (const [t, y, s] of [['The', 215, 190], ['Claw', 480, 262]]) { c.font = `${s}px Shrikhand`; c.shadowColor = '#ff5a35'; c.shadowBlur = 46; c.strokeStyle = '#e4473a'; c.lineWidth = 26; c.strokeText(t, w / 2, y + 8); c.shadowBlur = 0; c.fillStyle = '#fff0cf'; c.fillText(t, w / 2, y); }
-  }) })); sign.scale.setScalar(0.94); sign.position.set(7, 13.1, -8.7); g.add(sign);
+  }) })); sign.scale.setScalar(0.88); sign.position.set(6.6, 13.1, -8.7); g.add(sign);
 
   // Out-of-order cabinets. Scenery, and labeled that way.
   const names = [['Moose Command', '#2fa394'], ['Tax Racer', '#e4573d'], ['Pong, Probably', '#f2b13d'], ['Lake Effect', '#5f8fd0'], ['Goose Trial', '#d9669a'], ['Brick Friend', '#8bbf5a']];
-  [-16, -12, -8, 22, 26, 30].forEach((x, i) => {
+  [-16, -12, -8, 26.5, 30.5, 34.5].forEach((x, i) => {
     const [name, color] = names[i], k = new THREE.Group(), body = plain(color, { roughness: 0.7 }), dark = plain('#241723');
     k.add(box(3, 3.6, 2.6, body, 0, 1.8, 0), box(3, 3.2, 1.9, body, 0, 5.2, -0.35), box(3.02, 0.35, 1.3, dark, 0, 3.75, 0.9));
     const label = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.85), new THREE.MeshBasicMaterial({ map: canvasTex(256, 78, (c, w, h) => { c.fillStyle = '#fff0cf'; c.fillRect(0, 0, w, h); c.fillStyle = '#3a1f3f'; c.textAlign = 'center'; fitText(c, name, w / 2, 51, 236, 38); }) })); label.position.set(0, 6.3, 0.62); k.add(label);

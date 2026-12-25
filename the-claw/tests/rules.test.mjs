@@ -29,6 +29,7 @@ test('a saved prize layout loads back in place', () => {
 test('every machine can be stocked, and an old one-machine save still loads', () => {
   for (const m of MACHINES) { const cw = new ClawWorld(m); fill(cw, rng(4)); assert.ok(m.pool.every(id => ITEMS.get(id)?.source === 'claw') && m.pool.length >= m.stock); assert.ok(cw.layout().filter(l => l[2] > -0.2).length >= m.stock - 2, m.id); }
   const s = mem(); s.setItem('the-claw.save', JSON.stringify({ v: 1, tickets: 9, items: { loon: 2 }, claw: { layout: [['loon', 0, 1, 0, 0, 0, 0, 1]], inPlay: 0 } })); const st = new Store(s); assert.equal(st.s.claw.layouts.northstar[0][0], 'loon'); assert.equal(st.s.tickets, 9);
+  s.setItem('the-claw.save', JSON.stringify({ v: 1, gasha: { credit: null, capsule: { id: 'd-pork', color: '#fff' } } })); const g = new Store(s).s.gasha; assert.equal(g.dumpling.capsule.id, 'd-pork'); assert.deepEqual(g.northwoods, { credit: false, capsule: null });
 });
 test('capsule draws match the odds on the machine', () => {
   for (const s of STATIONS) {
@@ -48,4 +49,4 @@ test('duplicates trade for tokens and tokens buy a missing capsule item', () => 
   const s = new Store(mem()); s.collect('d-pork'); assert.equal(s.tradeDuplicate('d-pork'), 0); s.collect('d-pork'); assert.equal(s.tradeDuplicate('d-pork'), RARITY.common.trade); assert.equal(s.redeem('d-gold'), false); s.update(x => { x.tokens = 30; }); assert.equal(s.redeem('d-gold'), true); assert.equal(s.redeem('loon'), false);
 });
 test('nobody gets stuck without tickets', () => { const s = new Store(mem()); s.spend(15); assert.ok(s.topUp(1) > 0); assert.ok(s.spend(1)); });
-test('catalogue entries are complete', () => { for (const i of ITEMS.values()) { assert.ok(MODELS[i.model] && RARITY[i.rarity] && i.text && i.name, i.id); if (i.source === 'claw') assert.ok(i.mass > 0 && i.friction > 0); else assert.ok(i.squish, i.id); } });
+test('catalogue entries are complete', () => { for (const i of ITEMS.values()) { assert.ok(MODELS[i.model] && RARITY[i.rarity] && i.text && i.name, i.id); if (i.source === 'claw') assert.ok(i.mass > 0 && i.friction > 0); else if (i.source === 'dumpling') assert.ok(i.squish, i.id); } });

@@ -55,6 +55,11 @@ function face(kind, z, y = 0, w = 0.17, tilt = 0) {
   return out;
 }
 
+// Stands for the miniatures.
+const slab = kind => kind === 'log' ? [cyl(0.13, 0.13, 0.9, '#7a4a26', { r: [0, 0, Math.PI / 2], p: [0, -0.06, 0.12], hit: true }), cyl(0.1, 0.1, 0.91, '#d9b27c', { r: [0, 0, Math.PI / 2], p: [0, -0.06, 0.12] })] : [cyl(0.5, 0.53, 0.1, '#7a4a26', { p: [0, -0.05, 0], s: [1, 1, 1.2], hit: true }, 30), cyl(0.45, 0.45, 0.012, '#d9b27c', { p: [0, 0.003, 0], s: [1, 1, 1.2] }, 30), ring(0.28, 0.008, '#b98149', { r: [Math.PI / 2, 0, 0], p: [0, 0.008, 0], s: [1, 1, 1.2] })];
+const ground = (c, w = 1.2) => [cyl(0.62, 0.62, 0.08, c, { p: [0, 0.03, 0], s: [w, 1, 0.95], hit: true }, 36), cyl(0.64, 0.66, 0.08, '#7a4a26', { p: [0, -0.04, 0], s: [w, 1, 0.95] }, 36)];
+const pine = (x, z, h, snow) => [cyl(0.03, 0.04, h * 0.3, '#5a3a22', { p: [x, 0.07 + h * 0.12, z] }), ...[0, 1, 2].flatMap(i => { const y = 0.07 + h * (0.36 + i * 0.22), r = h * (0.24 - i * 0.055), t = [part(new THREE.ConeGeometry(r, h * 0.36, 9), ['#2c5a3c', '#33694a', '#3d7a52'][i], { p: [x, y, z] })]; if (snow) t.push(part(new THREE.ConeGeometry(r * 0.6, h * 0.2, 9), '#f4fafc', { p: [x, y + h * 0.085, z] })); return t; })];
+
 export const MODELS = {
   loon({ gold } = {}) {
     const g = gold ? 'metal' : 'matte', C = c => gold ? '#ffc23d' : c;
@@ -276,6 +281,80 @@ export const MODELS = {
     const o = [box(0.84, 0.62, 0.7, '#a8432f', { p: [0, -0.1, 0], hit: true }), box(0.26, 0.44, 0.02, '#f1e7cf', { p: [-0.16, -0.18, 0.355] }), box(0.2, 0.2, 0.02, '#ffd257', { p: [0.21, -0.02, 0.355], m: 'glow' }), box(0.02, 0.2, 0.03, '#f1e7cf', { p: [0.21, -0.02, 0.36] }), box(1.0, 0.07, 0.86, '#6b4a34', { p: [0, -0.43, 0], hit: true }), cyl(0.05, 0.05, 0.36, '#3a3d44', { p: [0.24, 0.5, -0.12], hit: true }), cyl(0.075, 0.075, 0.05, '#3a3d44', { p: [0.24, 0.69, -0.12] }), ball(0.022, '#3a3d44', { p: [-0.07, -0.18, 0.37] })];
     const s = new THREE.Shape(); s.moveTo(-0.52, 0.18); s.lineTo(0, 0.52); s.lineTo(0.52, 0.18); s.closePath(); o.push(part(new THREE.ExtrudeGeometry(s, { depth: 0.8, bevelEnabled: false }).translate(0, 0, -0.4), '#f4f8fb', { hit: true }));
     for (let i = 0; i < 4; i++) o.push(box(0.845, 0.012, 0.705, '#8a3323', { p: [0, -0.32 + i * 0.13, 0] })); return o;
+  },
+
+  // ---- Northwoods miniatures ----
+  // Small animals on a slice of log. One recipe, tuned by ears, muzzle, tail, and antlers.
+  critter({ fur, light, dark = '#2b1d16', ears = 'round', muzzle = 0.13, tail, antlers, teeth, fat = 1, legs = 0.24, neck = 0, mask, spots, stout = 1 } = {}) {
+    const o = [...slab()], by = legs + 0.2 * fat, hy = by + 0.36 + neck, hz = 0.26;
+    o.push(ball(0.3, fur, { s: [0.92 * fat, 0.88 * fat, 1.3], p: [0, by, -0.06] }), ball(0.22, light, { s: [0.95 * fat, 0.85 * fat, 0.7], p: [0, by - 0.03, 0.2] }));
+    if (neck) o.push(cyl(0.12, 0.18, neck + 0.3, fur, { p: [0, by + 0.2 + neck / 2, 0.17], r: [0.25, 0, 0] }));
+    o.push(ball(0.25, fur, { s: [1, 0.94, 0.92], p: [0, hy, hz] }));
+    if (mask) for (const x of [-1, 1]) o.push(ball(0.13, light, { s: [1, 0.85, 0.6], p: [x * 0.11, hy - 0.07, hz + 0.155] }));
+    o.push(ball(muzzle, light, { s: [1.05 * stout, 0.8, 1.15], p: [0, hy - 0.075, hz + 0.2] }), ball(0.042, dark, { s: [1.25 * stout, 0.8, 0.8], p: [0, hy - 0.035, hz + 0.2 + muzzle * 1.1] }));
+    for (const x of [-1, 1]) {
+      o.push(ball(0.033, '#17110e', { p: [x * 0.105, hy + 0.06, hz + 0.208] }), ball(0.011, '#ffffff', { p: [x * 0.105 + 0.01, hy + 0.074, hz + 0.238] }));
+      for (const z of [0.18, -0.28]) o.push(cyl(0.075, 0.062, legs + 0.08, fur, { p: [x * 0.15 * fat, legs / 2 + 0.02, z] }), cyl(0.07, 0.076, 0.07, dark, { p: [x * 0.15 * fat, 0.035, z] }));
+      if (ears === 'round') o.push(ball(0.085, fur, { s: [1, 1, 0.6], p: [x * 0.18, hy + 0.2, hz - 0.03] }), ball(0.05, light, { s: [1, 1, 0.5], p: [x * 0.18, hy + 0.2, hz + 0.02] }));
+      if (ears === 'point') o.push(part(new THREE.ConeGeometry(0.09, 0.24, 4), fur, { s: [1, 1, 0.6], p: [x * 0.14, hy + 0.28, hz - 0.03], r: [0, 0, x * -0.12] }), part(new THREE.ConeGeometry(0.05, 0.15, 4), light, { s: [1, 1, 0.5], p: [x * 0.14, hy + 0.26, hz + 0.02], r: [0, 0, x * -0.12] }));
+      if (ears === 'leaf') o.push(ball(0.1, fur, { s: [1.5, 0.65, 0.5], r: [0, 0, x * 0.35], p: [x * 0.29, hy + 0.12, hz - 0.05] }), ball(0.065, light, { s: [1.5, 0.6, 0.4], r: [0, 0, x * 0.35], p: [x * 0.29, hy + 0.12, hz - 0.015] }));
+      const bone = '#d9bd8c';
+      if (antlers === 'palm') { const s = new THREE.Shape(); [[0, 0], [0.1, 0.02], [0.2, 0.1], [0.4, 0.09], [0.36, 0.17], [0.47, 0.23], [0.36, 0.26], [0.4, 0.38], [0.28, 0.32], [0.24, 0.45], [0.16, 0.32], [0.08, 0.36], [0.09, 0.14], [0, 0.07]].forEach(([a, b], i) => i ? s.lineTo(a * x, b) : s.moveTo(a * x, b)); s.closePath(); o.push(part(new THREE.ExtrudeGeometry(s, { depth: 0.045, bevelEnabled: false }), bone, { p: [x * 0.11, hy + 0.16, hz - 0.06], m: 'double' })); }
+      if (antlers === 'tines') for (const [l, px, py, rz] of [[0.36, 0.15, 0.36, 0.35], [0.16, 0.26, 0.38, 0.95], [0.15, 0.16, 0.5, -0.25]]) o.push(pill(0.02, l, bone, { p: [x * px, hy + py, hz - 0.04], r: [0, 0, -x * rz] }));
+    }
+    if (teeth) o.push(box(0.075, 0.075, 0.02, '#fff6dc', { p: [0, hy - 0.185, hz + 0.29] }));
+    if (tail === 'flat') o.push(ball(0.2, '#4a3223', { s: [1, 0.2, 1.45], p: [0, 0.12, -0.6], r: [-0.12, 0, 0] }));
+    if (tail === 'bush') o.push(ball(0.13, fur, { s: [0.85, 0.85, 2.1], r: [0.65, 0, 0], p: [0.05, by + 0.12, -0.6] }), ball(0.09, light, { p: [0.05, by + 0.29, -0.8] }));
+    if (tail === 'stub') o.push(ball(0.075, light, { p: [0, by + 0.12, -0.45] }));
+    if (spots) for (let i = 0; i < 10; i++) { const a = i < 5 ? 1 : -1, k = i % 5; o.push(ball(0.026, '#fff3dc', { p: [a * 0.245 * fat, by + 0.11 + (k % 2) * 0.05 - 0.02, -0.26 + k * 0.09] })); }
+    return o;
+  },
+  owl() {
+    const f = '#8a6a4a', o = [...slab('log'), ball(0.34, f, { s: [1, 1.25, 0.9], p: [0, 0.5, 0] }), ball(0.27, '#e9d8b6', { s: [0.92, 1.15, 0.6], p: [0, 0.42, 0.15] }), ball(0.29, f, { s: [1.1, 0.9, 0.95], p: [0, 0.9, 0.01] })];
+    for (const x of [-1, 1]) o.push(ball(0.15, '#f0e2c4', { s: [1, 1, 0.45], p: [x * 0.125, 0.92, 0.215] }), ball(0.085, '#f4b13d', { s: [1, 1, 0.5], p: [x * 0.125, 0.92, 0.27] }), ball(0.046, '#15100d', { s: [1, 1, 0.6], p: [x * 0.125, 0.92, 0.305] }), part(new THREE.ConeGeometry(0.07, 0.2, 5), f, { p: [x * 0.2, 1.17, 0], r: [0, 0, -x * 0.35] }), ball(0.2, '#6b4f36', { s: [0.42, 1.5, 0.95], p: [x * 0.33, 0.48, -0.02], r: [0, 0, x * 0.1] }), ball(0.06, '#e09a3a', { s: [1, 0.6, 1.3], p: [x * 0.12, 0.09, 0.2] }));
+    o.push(part(new THREE.ConeGeometry(0.045, 0.13, 6), '#e09a3a', { r: [Math.PI * 0.75, 0, 0], p: [0, 0.84, 0.29] }));
+    for (let r = 0; r < 3; r++) for (let c = -1; c <= 1; c++) o.push(ball(0.026, '#8a6a4a', { s: [1.4, 0.8, 0.5], p: [c * 0.1 + (r % 2 ? 0.05 : 0) - 0.02, 0.55 - r * 0.11, 0.312 - Math.abs(c) * 0.025] })); return o;
+  },
+  boat() {
+    const s = new THREE.Shape(); s.moveTo(-0.62, -0.26); s.lineTo(0.35, -0.26); s.quadraticCurveTo(0.62, -0.2, 0.78, 0); s.quadraticCurveTo(0.62, 0.2, 0.35, 0.26); s.lineTo(-0.62, 0.26); s.closePath(); const plan = (k, h) => new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }).rotateX(-Math.PI / 2).scale(k, 1, k);
+    return [part(plan(1, 0.2), '#d9dfe5', { p: [0, 0.03, 0], m: 'satin' }), part(plan(1.02, 0.05), '#b5392c', { p: [0, 0.2, 0], m: 'satin' }), part(plan(0.86, 0.02), '#8fa2ad', { p: [0, 0.245, 0] }), box(0.13, 0.08, 0.42, '#c98f4e', { p: [0.2, 0.29, 0] }), box(0.13, 0.08, 0.44, '#c98f4e', { p: [-0.2, 0.29, 0] }), box(0.14, 0.24, 0.16, '#26282d', { p: [-0.68, 0.39, 0] }), box(0.06, 0.34, 0.07, '#26282d', { p: [-0.69, 0.14, 0] }), pill(0.016, 0.22, '#26282d', { r: [0, 0, 1.35], p: [-0.52, 0.42, 0.02] }), pill(0.01, 0.8, '#3a2a20', { p: [0.32, 0.56, 0.18], r: [0.35, 0, -0.7] }), ball(0.045, '#e4473a', { p: [0.6, 0.79, 0.32] }), ball(0.075, '#7fa04e', { p: [0.02, 0.31, 0.1], s: [1.4, 0.9, 1] })].map(q => { q.geo.rotateY(-0.35); return q; });
+  },
+  lantern() {
+    const c = '#b5392c', o = [cyl(0.27, 0.31, 0.16, c, { p: [0, 0.08, 0] }), cyl(0.2, 0.25, 0.07, '#3a3d44', { p: [0, 0.19, 0] }), cyl(0.19, 0.19, 0.44, '#ffe3a0', { p: [0, 0.44, 0], m: 'clear' }), ball(0.09, '#ffb52e', { s: [0.8, 1.7, 0.8], p: [0, 0.4, 0], m: 'glow' }), cyl(0.16, 0.25, 0.12, c, { p: [0, 0.71, 0] }), cyl(0.09, 0.12, 0.1, '#3a3d44', { p: [0, 0.81, 0] }), ring(0.27, 0.016, '#3a3d44', { p: [0, 0.72, 0], s: [1, 1.25, 1] }, Math.PI)];
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.785; o.push(cyl(0.014, 0.014, 0.46, '#3a3d44', { p: [Math.cos(a) * 0.215, 0.44, Math.sin(a) * 0.215] })); } return o;
+  },
+  flannel() {
+    const plaid = v => { const a = Math.floor((v.x + 5) / 0.1) % 2, b = Math.floor((v.y * 1.0 + v.z + 5) / 0.1) % 2; return a && b ? '#241a1a' : a || b ? '#7a1f1f' : '#c8322b'; };
+    const o = [part(new THREE.BoxGeometry(0.8, 0.94, 0.16, 48, 54, 2), '#c8322b', { p: [0, 0.5, 0], paint: plaid })];
+    for (const x of [-1, 1]) o.push(part(new THREE.BoxGeometry(0.2, 0.78, 0.14, 14, 46, 2), '#c8322b', { p: [x * 0.48, 0.54, 0], r: [0, 0, x * 0.16], paint: plaid }), box(0.21, 0.08, 0.15, '#7a1f1f', { p: [x * 0.54, 0.17, 0], r: [0, 0, x * 0.16] }), part(new THREE.BoxGeometry(0.24, 0.1, 0.05), '#a82a25', { p: [x * 0.12, 0.93, 0.085], r: [0, 0, x * 0.5] }), box(0.2, 0.2, 0.02, '#a82a25', { p: [x * 0.2, 0.64, 0.085] }), box(0.2, 0.05, 0.03, '#7a1f1f', { p: [x * 0.2, 0.73, 0.088] }));
+    o.push(box(0.07, 0.86, 0.02, '#a82a25', { p: [0, 0.46, 0.085] })); for (let i = 0; i < 5; i++) o.push(ball(0.02, '#f4e8cc', { s: [1, 1, 0.5], p: [0, 0.8 - i * 0.16, 0.1] })); return o;
+  },
+  campsite() {
+    const s = new THREE.Shape(); s.moveTo(-0.32, 0); s.lineTo(0, 0.46); s.lineTo(0.32, 0); s.closePath(); const o = [...ground('#5f8b40'), part(new THREE.ExtrudeGeometry(s, { depth: 0.6, bevelEnabled: false }).translate(0, 0, -0.3), '#e8862e', { p: [-0.26, 0.07, -0.14], r: [0, 0.35, 0] })];
+    const d = new THREE.Shape(); d.moveTo(-0.13, 0); d.lineTo(0, 0.32); d.lineTo(0.13, 0); d.closePath(); o.push(part(new THREE.ShapeGeometry(d), '#5a2f14', { p: [-0.16, 0.072, 0.145], r: [0, 0.35, 0], m: 'double' }));
+    for (let i = 0; i < 5; i++) o.push(pill(0.028, 0.18, '#6b4226', { r: [Math.PI / 2 - 0.35, 0, 0] })), o.at(-1).geo.rotateY(i * 1.257).translate(0.32, 0.11, 0.3); o.push(part(new THREE.ConeGeometry(0.085, 0.24, 7), '#ffb52e', { p: [0.32, 0.25, 0.3], m: 'glow' }), part(new THREE.ConeGeometry(0.05, 0.14, 7), '#ff5a1f', { p: [0.32, 0.2, 0.33], m: 'glow' }));
+    return [...o, ...pine(0.4, -0.3, 0.95), ...pine(0.62, -0.02, 0.6), ...pine(-0.62, -0.32, 0.75)];
+  },
+  bridge() {
+    const st = '#8f9ba6', o = [...ground('#3f86a6', 1.35)], beam = (a, b, t = 0.025) => { const A = V(a), B = V(b), g = new THREE.BoxGeometry(t, A.distanceTo(B), t); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V([0, 1, 0]), B.clone().sub(A).normalize())); o.push(part(g, st, { p: A.add(B).multiplyScalar(0.5).toArray(), m: 'satin' })); };
+    for (const x of [-0.5, 0.5]) { o.push(box(0.26, 0.12, 0.4, '#b9b2a4', { p: [x, 0.1, 0] })); for (const dx of [-0.08, 0.08]) for (const z of [-0.13, 0.13]) beam([x + dx, 0.12, z], [x + dx * 0.7, 1.1, z], 0.035); for (let i = 0; i < 5; i++) { const y = 0.18 + i * 0.18; for (const z of [-0.13, 0.13]) { beam([x - 0.08, y, z], [x + 0.08, y + 0.18, z]); beam([x + 0.08, y, z], [x - 0.08, y + 0.18, z]); } } }
+    for (const z of [-0.13, 0.13]) { beam([-0.58, 1.1, z], [0.58, 1.1, z], 0.04); beam([-0.5, 1.24, z], [0.5, 1.24, z], 0.035); for (let i = 0; i < 6; i++) { const x = -0.5 + i / 6; beam([x, i % 2 ? 1.24 : 1.1, z], [x + 1 / 6, i % 2 ? 1.1 : 1.24, z]); } beam([-0.42, 0.72, z], [0.42, 0.72, z], 0.03); for (let i = 0; i < 6; i++) { const x = -0.42 + i * 0.14; beam([x, i % 2 ? 0.72 : 0.58, z], [x + 0.14, i % 2 ? 0.58 : 0.72, z]); } }
+    o.push(box(0.88, 0.04, 0.3, '#55606a', { p: [0, 0.57, 0] }), box(0.12, 0.1, 0.12, '#b5392c', { p: [0, 0.79, 0] }), box(0.26, 0.07, 0.11, '#6b2f28', { p: [0.02, 0.1, 0.27], r: [0, 0.15, 0] }), box(0.06, 0.07, 0.09, '#f4efe2', { p: [-0.07, 0.17, 0.28], r: [0, 0.15, 0] })); return o;
+  },
+  bobbers() {
+    const o = [...ground('#4f9db3', 1.05)]; for (const [x, z, r, a, c] of [[-0.25, 0.1, 0.24, 0.2, '#e4332b'], [0.27, 0.2, 0.19, -0.25, '#ff8a1f'], [0.1, -0.27, 0.21, 0.1, '#3aa65a']]) { const y = 0.05 + r * 0.75; o.push(part(new THREE.SphereGeometry(r, 20, 12), c, { p: [x, y, z], r: [0, 0, a], paint: v => v.y > 0.015 ? c : v.y > -0.015 ? '#222' : '#fbf6ea', m: 'satin' }), cyl(0.022, 0.022, r * 1.1, '#fbf6ea', { p: [x - Math.sin(a) * r * 1.2, y + Math.cos(a) * r * 1.2, z], r: [0, 0, a] }), ring(r * 1.2, 0.012, '#dff2f7', { r: [Math.PI / 2, 0, 0], p: [x, 0.085, z] })); } return o;
+  },
+  mounted({ fish } = {}) {
+    const o = [cyl(0.72, 0.72, 0.08, '#7a4a26', { s: [1.25, 1, 0.62], r: [Math.PI / 2, 0, 0], p: [0, 0.55, -0.16] }, 40), cyl(0.66, 0.66, 0.09, '#94602f', { s: [1.25, 1, 0.6], r: [Math.PI / 2, 0, 0], p: [0, 0.55, -0.155] }, 40), box(0.34, 0.09, 0.02, '#f4c14d', { p: [0, 0.27, -0.09], m: 'metal' }), box(0.9, 0.08, 0.36, '#7a4a26', { p: [0, 0.07, -0.12] })];
+    const f = MODELS.fish(fish); for (const q of f) { q.geo.rotateZ(0.12); q.geo.translate(0, 0.62, 0.05); q.hit = false; } return [...o, ...f];
+  },
+  aurora() {
+    const night = v => '#' + new THREE.Color('#0d1b3a').lerp(new THREE.Color('#2b5a7c'), THREE.MathUtils.clamp(0.5 - v.y, 0, 1)).getHexString();
+    const o = [...ground('#eef7fb', 1.25), part(new THREE.CylinderGeometry(0.72, 0.72, 1, 40, 8, true, Math.PI * 0.62, Math.PI * 0.76), '#0d1b3a', { p: [0, 0.55, 0], m: 'double', paint: night })];
+    for (const [c, y, k] of [['#58f0b0', 0.72, 1], ['#7fe3e0', 0.84, 1.7], ['#b08bff', 0.62, 2.4]]) for (let j = 0; j < 72; j++) { const i = j * 0.41, a = Math.PI * (1.13 + i * 0.0248), h = 0.16 + 0.05 * Math.sin(i * k); o.push(box(0.024, h, 0.012, c, { m: 'glow' })); o.at(-1).geo.rotateY(Math.PI / 2 - a).translate(Math.cos(a) * 0.69, y + Math.sin(i * 0.33 * k) * 0.08, Math.sin(a) * 0.69); }
+    for (let i = 0; i < 12; i++) { const a = Math.PI * (1.15 + (i * 0.37 % 0.7)); o.push(ball(0.011, '#fffbe6', { p: [Math.cos(a) * 0.68, 0.45 + (i * 0.29 % 0.55), Math.sin(a) * 0.68], m: 'glow' })); }
+    o.push(box(0.26, 0.17, 0.2, '#6b4226', { p: [0.16, 0.16, 0.12] }), box(0.07, 0.07, 0.01, '#ffd257', { p: [0.2, 0.17, 0.225], m: 'glow' }), box(0.18, 0.03, 0.26, '#ffffff', { p: [0.09, 0.28, 0.12], r: [0, 0, 0.6] }), box(0.18, 0.03, 0.26, '#ffffff', { p: [0.23, 0.28, 0.12], r: [0, 0, -0.6] }));
+    return [...o, ...pine(-0.32, -0.05, 0.62, true), ...pine(-0.5, 0.15, 0.42, true), ...pine(0.48, -0.12, 0.5, true)];
   },
 
   // ---- Dumplings ----
