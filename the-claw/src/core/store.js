@@ -1,4 +1,5 @@
 // Local save data plus the few rules that touch it: tickets, tokens, and what you own.
+import { AlleyRules } from '../alley/rules.js';
 import { BONUS, today } from '../data/bonuses.js';
 import { ITEMS, STATIONS, ARCADE, COLLECTIONS } from '../data/catalog.js';
 import { RARITY } from '../data/rarity.js';
@@ -28,6 +29,8 @@ const fresh = () => ({
   army: {},
   // Pinball: the best score, games played, and a game that is not over yet.
   pinball: { best: 0, games: 0, game: null },
+  // The alley roller keeps the same three things.
+  alley: { best: 0, games: 0, game: null },
   // Per challenge: finished, paid, and the best score. `opened` is the last few pull-tab designs, oldest first.
   challenges: {}, opened: [],
   settings: { volume: 0.7, rumble: true, quality: 'auto', music: true },
@@ -45,7 +48,7 @@ export class Store {
   }
   static migrate(d) {
     const f = fresh(); const s = { ...f, ...d };
-    for (const k of ['claw', 'gasha', 'builds', 'pull', 'pinball', 'settings', 'stats']) s[k] = { ...f[k], ...d[k] };
+    for (const k of ['claw', 'gasha', 'builds', 'pull', 'pinball', 'alley', 'settings', 'stats']) s[k] = { ...f[k], ...d[k] };
     // Full graphics used to be the default, and phones ran hot. Everyone starts again on auto.
     if (!d.cooled && s.settings.quality === 'high') s.settings.quality = 'auto'; s.cooled = true;
     // A save from before the daily tickets gets them now.
@@ -60,7 +63,7 @@ export class Store {
     if (!validTicket(s.pull.ticket)) s.pull.ticket = null; s.frames = (Array.isArray(s.frames) ? s.frames : []).filter(id => ITEMS.get(id)?.art && s.items[id]).slice(0, 3);
     s.room = cleanRoom(s.room, s.items); s.army = cleanArmy(s.army, s.items); s.challenges = cleanChallenges(s.challenges); s.opened = (Array.isArray(s.opened) ? s.opened : []).filter(id => PULLTAB.designs.some(q => q.id === id)).slice(-10);
     for (const k of ['tickets', 'tokens']) s[k] = Number.isFinite(s[k]) ? Math.max(0, Math.floor(s[k])) : f[k];
-    s.zen = s.zen === true; if (!s.zen && s.pinball.game?.calm) s.pinball.game = null;
+    s.alley.game = AlleyRules.clean(s.alley.game); s.zen = s.zen === true; if (!s.zen && s.pinball.game?.calm) s.pinball.game = null;
     return s;
   }
   save() { try { this.storage?.setItem(KEY, JSON.stringify(this.s)); } catch (e) { this.persistent = false; } for (const f of this.listeners) f(this.s); }

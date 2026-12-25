@@ -6,6 +6,7 @@ import { draw, drawPart } from '../src/gasha/draw.js'; import { Dispenser } from
 import { WarTable, ARMY, cleanArmy } from '../src/army/table.js'; import { FORMATIONS } from '../src/data/formations.js';
 import { nextPrize, most } from '../src/claw/stock.js';
 import { PinWorld } from '../src/pinball/world.js'; import { Rules } from '../src/pinball/rules.js';
+import { AlleyWorld } from '../src/alley/world.js'; import { AlleyRules } from '../src/alley/rules.js'; import { CUPS } from '../src/alley/lane.js'; import { ALLEY, alleyTickets } from '../src/data/alley.js';
 await ready();
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), m }; };
 const D = MACHINES[0];
@@ -170,7 +171,7 @@ test('a save from before the Hangar loads with an empty workbench', () => {
   const s = mem(); s.setItem('the-claw.save', JSON.stringify({ v: 1, tickets: 9, items: { 'k-lizard': 2 }, builds: { greatlakes: ['deck'] } })); const a = new Store(s); assert.deepEqual(a.s.builds.flightline, []); assert.deepEqual(a.s.builds.greatlakes, ['deck']); assert.equal(a.count('k-lizard'), 2); assert.deepEqual(a.s.gasha.flightline, { credit: false, capsule: null });
 });
 test('every machine stands in one group on the floor, with room around it', () => {
-  const all = [...MACHINES, ...STATIONS, PULLTAB, PINBALL].map(m => m.id); assert.deepEqual([...ARCADE].sort(), [...all].sort()); for (const g of GROUPS) assert.ok(g.name && g.how, g.id);
+  const all = [...MACHINES, ...STATIONS, PULLTAB, PINBALL, ALLEY].map(m => m.id); assert.deepEqual([...ARCADE].sort(), [...all].sort()); for (const g of GROUPS) assert.ok(g.name && g.how, g.id);
   const x = ARCADE.map(id => SPOTS[id]); for (let i = 1; i < x.length; i++) assert.ok(x[i] - x[i - 1] > 6.99, ARCADE[i]);
 });
 test('the War Table: each kind has its spots, troops are limited, and a formation pays once', () => {
@@ -264,4 +265,25 @@ test('Zen pinball: every ball comes back, sagas have no clock, and the table nev
   // More than one ball: the extras drain away and the battle ends.
   r.battle = true; w.balls.length = 0; w.serve(); w.serve(); w.events.push({ type: 'drain' }); r.update(1 / 60); assert.equal(r.battle, true); w.balls.pop(); w.events.push({ type: 'drain' }); r.update(1 / 60); assert.equal(r.battle, false); assert.equal(w.balls.length, 1);
   const kept = r.save(), q = new Rules(new PinWorld()); q.resume(kept); assert.equal(q.calm, true); q.start(); assert.equal(q.calm, false); assert.equal(kept.calm, true);
+});
+
+test('alley: the same roll always ends in the same place, and the lane has no luck in it', async () => {
+  const { readFile } = await import('node:fs/promises'); for (const f of ['world', 'rules', 'lane']) assert.doesNotMatch(await readFile(new URL(`../src/alley/${f}.js`, import.meta.url), 'utf8'), /Math\.random/);
+  const shots = Array.from({ length: 12 }, (_, i) => ({ x: Math.sin(i * 2.1), turn: Math.cos(i * 1.7) * 0.5, power: i / 11 })), run = () => { const w = new AlleyWorld(); return shots.map(s => w.outcome(s)).join(); }; assert.equal(run(), run());
+});
+test('alley: a person can reach every cup, both sides are equal, and no ball gets stuck or lost', () => {
+  const w = new AlleyWorld(), got = {}, ends = new Set([...CUPS.map(c => c.id), 'gutter', 'short']); let slow = 0, n = 0;
+  for (const x of [-0.95, -0.9, -0.5, 0, 0.5, 0.9, 0.95]) for (const turn of [-0.4, 0, 0.4]) for (let i = 0; i <= 14; i++) { const e = w.outcome({ x, turn, power: i / 14 }); assert.ok(ends.has(e), e); got[e] = (got[e] ?? 0) + 1; n++; if (w.t > 7) slow++; }
+  for (const c of CUPS) assert.ok(got[c.id] >= 3, `${c.id} came up ${got[c.id] ?? 0} times`); assert.ok(slow <= n * 0.01, `${slow} of ${n} balls took too long`); assert.ok(Math.max(got['100L'], got['100R']) <= Math.min(got['100L'], got['100R']) * 1.6 + 2, `${got['100L']} on the left and ${got['100R']} on the right`);
+});
+test('alley: the lit ring doubles, the last ball doubles again, and a full band pays once', () => {
+  const r = new AlleyRules(), feats = () => r.notes.filter(n => n.type === 'feat').map(n => n.id); r.start(); assert.equal(ALLEY.lit.length, ALLEY.balls); for (const ring of ALLEY.band.map(b => b.ring)) assert.ok(ALLEY.lit.includes(ring), `${ring} is never lit, so its player could not be won`);
+  r.land('20'); assert.equal(r.score, 40); r.land('20'); assert.equal(r.score, 60); r.land('40'); assert.equal(r.score, 140); r.land('50'); assert.equal(r.score, 240); r.land('30'); assert.equal(r.score, 300); r.land('100L'); assert.equal(r.score, 300 + 200 + ALLEY.full); r.land('100R'); assert.equal(r.score, 800); assert.ok(feats().includes('crossroads') && feats().includes('band') && feats().includes('lit100'));
+  r.land('gutter'); assert.equal(r.score, 810); assert.equal(r.last, true); assert.equal(r.worth('100'), 400); r.land('100L'); assert.equal(r.score, 1210); assert.equal(r.over, true); assert.equal(r.tickets(), alleyTickets(1210)); assert.ok(feats().includes('legend')); const was = r.score; r.land('100L'); assert.equal(r.score, was, 'a tenth ball counted');
+  r.start(); for (let i = 0; i < 3; i++) r.land('gutter'); assert.deepEqual(feats(), ['gutters']); assert.ok(ALLEY.payout.every((p, i, a) => !i || p.score > a[i - 1].score && p.tickets > a[i - 1].tickets) && alleyTickets(0) >= ALLEY.cost);
+});
+test('alley: a game waits in the save, and a damaged one is dropped', () => {
+  const r = new AlleyRules(); r.start(); r.land('20'); r.land('100R'); const kept = r.save(), q = new AlleyRules(); q.resume(AlleyRules.clean(JSON.parse(JSON.stringify(kept)))); assert.deepEqual(q.save(), kept); assert.equal(q.over, false);
+  for (const bad of [null, 5, {}, { ball: 99, score: 1 }, { ball: 2.5, score: 1 }, { ball: 2, score: 'x' }]) assert.equal(AlleyRules.clean(bad), null); assert.deepEqual(AlleyRules.clean({ ball: 2, score: 10, band: ['bass', 'bass', 'nobody'] }).band, ['bass']);
+  const old = Store.migrate({ tickets: 9 }); assert.deepEqual(old.alley, { best: 0, games: 0, game: null });
 });

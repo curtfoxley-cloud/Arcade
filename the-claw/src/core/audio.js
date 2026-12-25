@@ -72,6 +72,34 @@ export class Audio {
   horn2() { for (const f of [98, 147, 196]) { this.tone(f, { len: 0.28, gain: 0.12, type: 'sawtooth' }); this.tone(f * 1.335, { t: 0.26, len: 0.7, gain: 0.13, type: 'sawtooth' }); } }
   jackpot() { for (let i = 0; i < 12; i++) this.tone(this.note(i + 3), { t: i * 0.045, len: 0.2, gain: 0.13, type: i % 2 ? 'square' : 'triangle' }); this.tone(90, { len: 0.6, to: 45, gain: 0.45 }); for (let i = 0; i < 5; i++) this.hiss({ t: 0.5 + i * 0.07, len: 0.06, f: 4200 + i * 300, gain: 0.16 }); }
   drums(i) { const k = [1, 0, 0.5, 0.7, 1, 0, 0.7, 0.5][i]; if (k) { this.tone(i % 4 ? 105 : 78, { len: 0.16, to: 44, gain: 0.34 * k }); this.hiss({ len: 0.04, f: 380, gain: 0.16 * k }); } }
+  // The house band in the alley: a twelve-bar shuffle in E. Each player adds one part, and the stomp is always there.
+  // Call it every frame. It writes a little ahead, so a slow frame cannot drop a beat.
+  blues(on, band = []) {
+    if (!this.ctx || this.ctx.state !== 'running') return; const c = this.ctx, now = c.currentTime, BEAT = 60 / 108;
+    if (!this.juke) { this.juke = c.createGain(); this.juke.gain.value = 0; this.juke.connect(this.out); }
+    if (on !== this.jamming) { this.jamming = on; this.juke.gain.setTargetAtTime(on ? 1 : 0, now, on ? 0.15 : 0.12); if (on) { this.jamStep = 0; this.jamNext = now + 0.12; } } if (!on) { this.jamBeat = null; return; } if (this.jamNext < now) this.jamNext = now + 0.05;
+    while (this.jamNext < now + 0.26) { this.#shuffle(this.jamStep, this.jamNext, band); this.jamNext += BEAT * (this.jamStep % 2 ? 1 / 3 : 2 / 3); this.jamStep = (this.jamStep + 1) % 96; }
+    this.jamBeat = this.jamStep / 2 + (this.jamStep % 2 ? 1 / 6 : 0) - (this.jamNext - now) / BEAT + 48; // For feet that tap in time.
+  }
+  // The root of the chord under step `s`, in half steps above E. Eight steps make a bar.
+  root(s) { return [0, 5, 0, 0, 5, 5, 0, 0, 7, 5, 0, 7][Math.floor(s / 8) % 12]; }
+  #shuffle(s, t, band) {
+    const r = this.root(s), i = s % 8, bar = Math.floor(s / 8), E = 82.41, hz = n => E * 2 ** (n / 12), has = q => band.includes(q);
+    if (i % 4 === 0) this.#pluck(58, t, 0.16, 0.26, 'sine', 40); if (i % 4 === 2) this.#brush(t, 1500, 0.05, 0.09);
+    if (has('bass') && i % 2 === 0) this.#pluck(hz(r + (bar % 2 ? [12, 9, 7, 4] : [0, 4, 7, 9])[i / 2]), t, 0.3, 0.24, 'triangle');
+    if (has('drums')) { this.#brush(t, 7200, 0.045, i % 2 ? 0.045 : 0.08); if (i % 4 === 2) this.#brush(t, 1900, 0.13, 0.17); if (i % 4 === 0) this.#pluck(92, t, 0.15, 0.3, 'sine', 45); if (bar === 11 && i > 3) this.#brush(t, 900 + i * 160, 0.09, 0.16); }
+    if (has('piano') && (i === 3 || i === 6 || i === 7)) for (const n of [28, 31, 34]) this.#pluck(hz(r + n - (r > 4 ? 12 : 0)), t, i === 6 ? 0.1 : 0.22, 0.045, 'triangle');
+    if (has('guitar')) for (const n of [0, i % 4 < 2 ? 7 : 9]) this.#pluck(hz(r + 12 + n), t, i % 2 ? 0.09 : 0.2, 0.034, 'sawtooth');
+    if (has('harp')) { const lick = { 1: [0, 24, 0, 27, 0, 29, 27, 24], 3: [34, 0, 31, 0, 0, 29, 27, 24], 5: [0, 0, 29, 30, 31, 0, 27, 0], 7: [36, 0, 0, 34, 31, 0, 29, 0], 9: [0, 34, 31, 29, 0, 27, 24, 0], 11: [24, 0, 27, 0, 28, 0, 31, 0] }[bar]?.[i]; if (lick) this.#pluck(hz(lick) * 0.955, t, 0.32, 0.05, 'square', hz(lick)); }
+  }
+  #pluck(f, t, len, gain, type, to = f) { const c = this.ctx, o = c.createOscillator(), g = c.createGain(), k = c.createBiquadFilter(); k.type = 'lowpass'; k.frequency.value = type === 'sawtooth' || type === 'square' ? 1500 : 4000; o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + Math.min(0.09, len)); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(k).connect(g).connect(this.juke); o.start(t); o.stop(t + len + 0.02); }
+  #brush(t, f, len, gain) { const c = this.ctx, n = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); n.buffer = this.noise; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 0.8; g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len); n.connect(b).connect(g).connect(this.juke); n.start(t, (t * 7.3) % 0.5); n.stop(t + len); }
+  // A lick for a ring, on the blues scale. A better ring gets a longer and higher one.
+  lick(ring, lit) { const up = [0, 3, 5, 6, 7, 10, 12, 15, 17, 18, 19, 22, 24], n = { 20: 3, 30: 4, 40: 5, 50: 6, 100: 9 }[ring], from = { 20: 0, 30: 2, 40: 3, 50: 4, 100: 4 }[ring]; for (let i = 0; i < n; i++) { const f = 329.6 * 2 ** (up[Math.min(12, from + i)] / 12); this.tone(f * 0.97, { t: i * 0.075, len: i === n - 1 ? 0.5 : 0.13, to: f, gain: 0.15, type: 'square' }); if (lit) this.tone(f * 1.5, { t: i * 0.075, len: 0.14, gain: 0.08 }); } }
+  // The oldest joke in music, for a gutter ball.
+  wah() { [311, 294, 277, 262].forEach((f, i) => this.tone(f, { t: i * 0.17, len: i === 3 ? 0.6 : 0.16, to: i === 3 ? 240 : f, gain: 0.1, type: 'sawtooth' })); }
+  rolling(v) { this.hiss({ len: 0.85, f: 150, to: 320, q: 0.8, gain: 0.16 + v * 0.18 }); this.tone(64, { len: 0.7, to: 88, gain: 0.12 }); }
+  wood(v) { this.tone(230, { len: 0.06, to: 110, gain: Math.min(0.3, v * 0.05) }); this.hiss({ len: 0.03, f: 1300, gain: Math.min(0.25, v * 0.04) }); }
   sink() { this.tone(330, { len: 0.7, to: 82, gain: 0.2 }); this.tone(220, { t: 0.12, len: 0.8, to: 55, gain: 0.16, type: 'sawtooth' }); }
   bell() { for (const [f, g] of [[440, 0.16], [886, 0.07], [1322, 0.04]]) this.tone(f, { len: 2.4, gain: g, type: 'sine' }); }
   rip() { this.hiss({ len: 0.05, f: 3400, to: 2400, q: 1.5, gain: 0.3 }); }
