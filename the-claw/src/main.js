@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Input } from './core/input.js';
 import { Audio } from './core/audio.js';
 import { Store } from './core/store.js';
-import { ITEMS, COLLECTIONS, MACHINES, STATIONS, PULLTAB, ARCADE, buildTab } from './data/catalog.js';
+import { ITEMS, COLLECTIONS, MACHINES, STATIONS, PULLTAB, GROUPS, ARCADE, SPOTS, buildTab } from './data/catalog.js';
 import { RARITY, RARITY_ORDER } from './data/rarity.js';
 import { ready, ClawWorld, STEP } from './claw/world.js';
 import { ClawController } from './claw/controller.js';
@@ -24,7 +24,7 @@ import { Museum } from './render/museum.js';
 import { moveFocus } from './ui/nav.js';
 
 const $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z), pick = a => a[Math.floor(Math.random() * a.length)];
-const spotX = id => ARCADE.indexOf(id) * 7, MID = spotX(ARCADE.at(-1)) / 2, REACH = Math.max(0, MID - 14); // Where the claw machines and gashapon stations stand.
+const spotX = id => SPOTS[id], MID = spotX(ARCADE.at(-1)) / 2, REACH = Math.max(0, MID - 14); // Where the claw machines and gashapon stations stand.
 const MISS = ['The claw returns empty. The goose saw everything.', 'So close. The claw has filed a report.', 'Nothing this time. The prizes are talking.', 'The claw needs a moment.', 'Management calls that a practice run.'];
 const WIN = ['A fine addition to the collection.', 'Cleared for display.', 'The empire expands.', 'Superior craftsmanship.'];
 
@@ -71,7 +71,9 @@ async function start() {
   const setTag = (el, item) => { el.textContent = RARITY[item.rarity].name; el.style.color = RARITY[item.rarity].color; };
   const root = $('ui');
   // One card on the home screen for each machine, in floor order.
-  $('spots').replaceChildren(...ARCADE.map(id => { const m = [...MACHINES, ...STATIONS, PULLTAB].find(q => q.id === id), b = document.createElement('button'), t = document.createElement('b'), u = document.createElement('span'); b.className = 'big'; b.dataset.go = id; b.style.setProperty('--a', m.card[0]); b.style.setProperty('--b2', m.card[1]); t.textContent = m.short; u.textContent = `${m.kind ?? 'Capsule'}, ${m.cost} ticket${m.cost > 1 ? 's' : ''}`; b.append(t, u); return b; }));
+  // One panel for each type of game, with its machines inside.
+  const spotButton = id => { const m = [...MACHINES, ...STATIONS, PULLTAB].find(q => q.id === id), b = document.createElement('button'), t = document.createElement('b'), u = document.createElement('span'); b.className = 'big'; b.dataset.go = id; b.style.setProperty('--a', m.card[0]); b.style.setProperty('--b2', m.card[1]); t.textContent = m.short; u.textContent = `${m.cost} ticket${m.cost > 1 ? 's' : ''}`; b.append(t, u); return b; };
+  $('spots').replaceChildren(...GROUPS.map(g => { const box = document.createElement('div'), h = document.createElement('h2'), how = document.createElement('span'), row = document.createElement('div'); box.className = 'group'; box.setAttribute('role', 'group'); box.setAttribute('aria-labelledby', h.id = `grp-${g.id}`); box.style.setProperty('--n', g.ids.length); how.textContent = g.how; h.append(g.name, ' ', how); row.append(...g.ids.map(spotButton)); box.append(h, row); return box; }));
 
   // A model under construction, one loose part of it, and the place where every finished one goes.
   const partial = (st, m) => { const have = store.s.builds[st.id]; return { ...ITEMS.get(m.id), id: [m.id, ...have].join('+'), opts: { ...m.opts, have } }; };
@@ -93,7 +95,7 @@ async function start() {
 
   // ---- Modes ----
   const home = { name: 'home', id: 'home', menu: true, world: true, focus: 'claw',
-    enter() { this.frame(); const n = challenges.waiting.length; if (n > (this.told ?? 0)) toast(n > 1 ? `${n} challenges are done. Your tickets are waiting in Challenges.` : `Challenge done: ${challenges.waiting[0].name}. Your tickets are waiting in Challenges.`, 3600); this.told = n; }, frame() { const at = Math.max(0, ARCADE.indexOf(document.activeElement?.dataset?.go) + 1); const n = $('spots'), room = n.scrollWidth - n.clientWidth, lean = at ? (at - 1) / (ARCADE.length - 1) * 2 - 1 : room > 4 ? n.scrollLeft / room * 2 - 1 : 0; view.aim(V(MID + lean * (REACH + 0.6), 7.2, 31), V(MID + lean * REACH, 5.7, 0), { width: innerWidth < innerHeight ? 41 : 37 }); view.lightOn(MID, 0, true); },
+    enter() { this.frame(); const n = challenges.waiting.length; if (n > (this.told ?? 0)) toast(n > 1 ? `${n} challenges are done. Your tickets are waiting in Challenges.` : `Challenge done: ${challenges.waiting[0].name}. Your tickets are waiting in Challenges.`, 3600); this.told = n; }, frame() { const at = SPOTS[document.activeElement?.dataset?.go]; const n = $('spots'), room = n.scrollWidth - n.clientWidth, lean = at != null ? at / MID - 1 : room > 4 ? n.scrollLeft / room * 2 - 1 : 0; const drop = innerHeight < 480 ? 0.6 : 0; view.aim(V(MID + lean * (REACH + 0.6), 7.2 - drop, 31), V(MID + lean * REACH, 5.7 - drop, 0), { width: innerWidth < innerHeight ? 41 : 37 }); view.lightOn(MID, 0, true); },
     // The ticket art needs small pictures of prizes. Make one now and then while nothing else is going on.
     warm: [...new Set(PULLTAB.designs.flatMap(d => d.symbols))], idle: 0,
     update() { this.frame(); if (this.warm.length && ++this.idle > 90 && this.idle % 12 === 0) view.icon(ITEMS.get(this.warm.pop())); for (const q of stalls) q.disp.update(1 / 60); }, action(a) { if (a === 'menu') go('settings'); } };

@@ -27,6 +27,12 @@ export const COLLECTIONS = [
 ];
 export function buildTab(s) { return s.id + '-build'; }
 
-// Where everything stands, left to right.
-export const ARCADE = ['northstar', 'dumpling', 'iceshack', 'northwoods', 'greatlakes', 'pulltab', 'squishy', 'kaiju', 'flightline'];
+// Everything on the arcade floor, grouped by type of game, left to right. `gap` is the distance between two machines.
+export const GROUPS = [
+  { id: 'claws', name: 'Claw machines', how: 'Steer, drop, grab', gap: 8.8, ids: MACHINES.map(m => m.id) },
+  { id: 'capsules', name: 'Capsule machines', how: 'Turn the crank', gap: 7, ids: ['dumpling', 'northwoods', 'greatlakes', 'squishy', 'kaiju', 'flightline'] },
+  { id: 'tabs', name: 'Pull-tabs', how: 'Tear and match', gap: 7, ids: [PULLTAB.id] },
+];
+export const ARCADE = GROUPS.flatMap(g => g.ids);
+export const SPOTS = {}; { let x = 0; for (const g of GROUPS) { for (const id of g.ids) { SPOTS[id] = x; x += g.gap; } x += 1.5; } }
 export { PRIZES, STATIONS, MACHINES, PULLTAB };
