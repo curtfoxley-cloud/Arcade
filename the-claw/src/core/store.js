@@ -77,6 +77,8 @@ export class Store {
   // The house always keeps you playing. Broke means a small gift, not a wait.
   topUp(need) { if (this.s.zen || this.s.tickets >= need) return 0; const gift = need + 4 - this.s.tickets; this.s.tickets += gift; this.save(); return gift; }
   collect(id) { const isNew = !this.count(id); this.s.items[id] = this.count(id) + 1; this.save(); return isNew; }
+  // True when an extra is free to go: not on a shelf in the Room, and not standing on the War Table.
+  canTrade(id) { if (this.count(id) < 2) return false; const items = { ...this.s.items, [id]: this.count(id) - 1 }, same = (a, b) => JSON.stringify(a) === JSON.stringify(b); return same(cleanRoom(this.s.room, items), cleanRoom(this.s.room, this.s.items)) && same(cleanArmy(this.s.army, items), cleanArmy(this.s.army, this.s.items)); }
   tradeDuplicate(id) { if (this.count(id) < 2) return 0; const n = RARITY[ITEMS.get(id).rarity].trade; this.s.items[id]--; this.s.tokens += n; this.s.room = cleanRoom(this.s.room, this.s.items); this.s.army = cleanArmy(this.s.army, this.s.items); this.save(); return n; }
   // Printed pull-tab tickets stay in the album. Everything else has a buyer.
   sellPrice(id) { return this.count(id) > 1 && ITEMS.get(id).source !== PULLTAB.id ? RARITY[ITEMS.get(id).rarity].sell : 0; }
