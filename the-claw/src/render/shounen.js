@@ -11,12 +11,17 @@ const LOOK = {
   ...EYES,
   fierce: (s, c = '#2f7fc0', brow = INK) => [plain(flat([[s * 0.055, -0.07], [s * 0.19, -0.06], [s * 0.245, 0.07], [s * 0.225, 0.105], [s * 0.05, 0.045]], 0.02, WHITE, { p: at(0, 0, -0.014) })), mark(0.066, INK, at(s * 0.135, 0.004, 0.02), [0.82, 1.1, 0.3]), mark(0.055, c, at(s * 0.135, -0.002, 0.029), [0.82, 1.08, 0.3]), mark(0.026, INK, at(s * 0.133, 0.002, 0.041), [0.8, 1.3, 0.3]), mark(0.02, WHITE, at(s * 0.133 - 0.018, 0.034, 0.045)), mark(0.01, WHITE, at(s * 0.133 + 0.02, -0.036, 0.045)), pill(0.012, 0.19, INK, { r: [0, 0, Math.PI / 2 + s * 0.33], p: at(s * 0.14, 0.078, 0.022), m: 'plain' }), plain(flat([[s * 0.03, 0.085], [s * 0.05, 0.045], [s * 0.27, 0.165], [s * 0.21, 0.19]], 0.035, brow, { p: at(0, 0.062, -0.035) }))],
   evil: (s, c = '#ffdf3a') => [plain(flat([[s * 0.03, -0.075], [s * 0.18, -0.085], [s * 0.265, 0.1], [s * 0.045, 0.01]], 0.022, INK, { p: at(0, 0, -0.012) })), glow(mark(0.046, c, at(s * 0.13, -0.012, 0.03), [0.95, 1.05, 0.35])), mark(0.018, INK, at(s * 0.128, -0.012, 0.045), [0.55, 1.7, 0.3]), mark(0.012, WHITE, at(s * 0.128 - 0.016, 0.014, 0.05)), pill(0.02, 0.17, INK, { r: [0, 0, Math.PI / 2 + s * 0.5], p: at(s * 0.15, 0.088, 0.014), m: 'plain' })],
+  // Large, round, and up to something.
+  mischief: (s, c = '#ffd84a') => [mark(0.118, INK, at(s * 0.155, 0.0, 0.002), [0.95, 1.12, 0.3]), glow(mark(0.103, c, at(s * 0.155, 0.0, 0.012), [0.95, 1.12, 0.3])), mark(0.034, INK, at(s * 0.13, -0.01, 0.04), [0.6, 1.7, 0.3]), mark(0.018, WHITE, at(s * 0.13 - 0.03, 0.045, 0.045)), pill(0.024, 0.18, INK, { r: [0, 0, Math.PI / 2 + s * 0.5], p: at(s * 0.16, 0.115, 0.03), m: 'plain' })],
+  // The eyes of someone polite, or someone good at seeming so.
+  bright: (s, c = '#2f7fc0', brow = INK) => [mark(0.112, INK, at(s * 0.145, -0.005, 0.0), [0.78, 1.15, 0.3]), mark(0.1, WHITE, at(s * 0.143, -0.012, 0.009), [0.76, 1.12, 0.3]), mark(0.078, c, at(s * 0.138, -0.012, 0.02), [0.76, 1.15, 0.3]), mark(0.04, INK, at(s * 0.136, -0.006, 0.033), [0.8, 1.2, 0.3]), mark(0.026, WHITE, at(s * 0.136 - 0.02, 0.034, 0.042)), mark(0.013, WHITE, at(s * 0.136 + 0.02, -0.052, 0.038)), pill(0.014, 0.09, brow, { r: [0, 0, Math.PI / 2 + s * 0.12], p: at(s * 0.15, 0.17, 0.008), m: 'plain' })],
   squint: s => [pill(0.014, 0.1, INK, { r: [0, 0, Math.PI / 2 + s * 0.12], p: at(s * 0.14, 0.0, 0.006), m: 'plain' })],
 };
 const TALK = {
   ...MOUTHS,
   yell: () => [plain(flat([[-0.1, 0.05], [0.1, 0.05], [0.075, -0.075], [-0.075, -0.075]], 0.02, INK, { p: at(0, -0.195, -0.002) })), plain(flat([[-0.082, 0.04], [0.082, 0.04], [0.078, 0.014], [-0.078, 0.014]], 0.022, WHITE, { p: at(0, -0.195, 0.006) })), mark(0.04, '#ff7f8c', at(0, -0.24, 0.012), [1.1, 0.55, 0.3])],
   grin: () => [plain(flat([[-0.11, 0.045], [0.12, 0.06], [0.07, -0.045], [-0.05, -0.05]], 0.02, INK, { p: at(0, -0.185, 0) })), plain(flat([[-0.092, 0.034], [0.1, 0.045], [0.062, -0.026], [-0.044, -0.03]], 0.022, WHITE, { p: at(0, -0.185, 0.006) }))],
+  cackle: () => [plain(flat([[-0.19, 0.06], [-0.1, 0.02], [0.1, 0.02], [0.19, 0.06], [0.11, -0.085], [-0.11, -0.085]], 0.02, INK, { p: at(0, -0.185, 0.01) })), ...times(5, i => plain(cone(0.022, 0.05, WHITE, { r: [Math.PI, 0, 0], p: at(-0.1 + i * 0.05, -0.185, 0.032) }, 5))), mark(0.045, '#ff7f8c', at(0, -0.255, 0.03), [1.3, 0.5, 0.3])],
   fangs: () => [...TALK.grin(), ...both(s => [plain(cone(0.018, 0.05, WHITE, { r: [Math.PI, 0, 0], p: at(s * 0.055, -0.21, 0.03) }, 6))])],
 };
 // Spikes: each one is [side, up, forward, length, width], pushed out from the skull in that direction.
@@ -36,6 +41,18 @@ const HAIR = {
   swirl: (c, c2) => [...times(5, i => part(new THREE.TorusGeometry(0.29 - i * 0.055, 0.105 - i * 0.013, 10, 24), i % 2 ? c2 : c, { r: UP, p: [i * 0.012, 0.25 + i * 0.105, -0.03] })), cone(0.07, 0.2, c, { r: [0, 0, -0.5], p: [0.1, 0.78, -0.03] })],
   long: c => [skull(c), ...both(s => [pill(0.12, 0.5, c, { p: [s * 0.36, -0.2, -0.05], r: [0, 0, s * 0.12] })]), pill(0.24, 0.45, c, { s: [1.3, 1, 0.6], p: [0, -0.25, -0.3] })],
 };
+Object.assign(HAIR, {
+  // Two heads of hair that agreed to share. Left is one kid, right is the other.
+  split: (c, c2) => [...HAIR.blaze(c).slice(1).map((q, i) => (q.color = [c, c2, c, c2, c, c2, c, c2, c][i], q)), ...both(s => [part(new THREE.SphereGeometry(0.42, 20, 16, s > 0 ? Math.PI / 2 : -Math.PI / 2, Math.PI), s > 0 ? c2 : c, { s: [1, 0.97, 0.9], p: [0, 0.045, -0.075] })])],
+  // Straight up in front, and a long tail behind.
+  comet: (c, c2) => [...HAIR.blaze(c), cyl(0.09, 0.09, 0.1, c2, { r: [1.1, 0, 0], p: [0, 0.16, -0.46] }), ...times(3, i => { const q = cone(0.15, 0.95, c, { s: [1, 1, 0.7], r: [Math.PI, 0, 0] }, 7); q.geo.rotateZ((i - 1) * 0.3 + 0.12); q.geo.translate((i - 1) * 0.12 + 0.05, -0.3, -0.5); return q; })],
+  // Shaved ice, with syrup.
+  ice: (c, c2) => [skull(c), ...times(16, i => { const a = i * 2.4, r = 0.3 * Math.sqrt((i + 0.5) / 16), h = 0.5 - r * 0.9; return ball(0.115, i % 5 === 0 ? c2 : c, { p: [Math.cos(a) * r, h + 0.03, Math.sin(a) * r * 0.9 - 0.06] }); }), ball(0.2, c2, { s: [1.15, 0.55, 1.05], p: [0.02, 0.55, -0.05] }), ...spikes('#c4f0ff', [[-0.9, 0.7, 0.1, 0.34, 0.09], [0.9, 0.7, 0.1, 0.34, 0.09], [-1, 0.15, -0.1, 0.26, 0.08], [1, 0.15, -0.1, 0.26, 0.08]])],
+  // A swirl on top and one on each side, like a very good sundae.
+  buns: (c, c2) => [...HAIR.swirl(c, c2), ...both(s => place(HAIR.swirl(c, c2).slice(0, 4), s * 0.42, 0.02, -0.08, 0.5, 0, 0, -s * 1.15))],
+  // A swirl that kept going, down one shoulder.
+  drip: (c, c2) => [...HAIR.swirl(c, c2), ...times(8, i => ball(0.15 - i * 0.011, i % 2 ? c2 : c, { p: [0.36 + Math.sin(i * 0.8) * 0.06, 0.12 - i * 0.12, -0.16] }))],
+});
 const HORNS = {
   none: () => [],
   ram: c => both(s => times(9, i => { const a = i * 0.42 - 0.6, r = 0.21 - i * 0.012; return ball(0.095 - i * 0.0075, i % 2 ? c : '#8a7a68', { p: [s * (0.35 + i * 0.012), 0.12 + Math.cos(a) * r, -0.12 - Math.sin(a) * r * 0.9 + 0.05] }); })),
@@ -44,7 +61,16 @@ const HORNS = {
   // Three of them, in a row, for authority.
   trident: c => [-1, 0, 1].map(i => cone(0.06, i ? 0.32 : 0.46, c, { r: [0.12, 0, -i * 0.4], p: [i * 0.2, i ? 0.46 : 0.55, 0.05] })),
 };
+const leaf = (c, a, p, k = 1) => { const q = flat([[0, 0], [0.09, 0.08], [0.11, 0.2], [0, 0.36], [-0.11, 0.2], [-0.09, 0.08]].map(v => v.map(n => n * k)), 0.03, c); q.geo.rotateX(-0.25); q.geo.rotateZ(a); q.geo.translate(...p); return q; };
 const EXTRA = {
+  lashes: () => both(s => [0, 1].map(i => plain(rod(at(s * (0.205 + i * 0.012), 0.05 - i * 0.035, 0.016), at(s * (0.265 + i * 0.012), 0.085 - i * 0.045, 0.012), 0.009, INK)))),
+  // Heaven issues these. They hum.
+  halo: () => [glow(part(new THREE.TorusGeometry(0.23, 0.026, 8, 32), '#fff0a8', { r: [Math.PI / 2 - 0.22, 0, 0], p: [0, 0.68, -0.06] }))],
+  brow: () => [glow(star(0.06, '#fff0a8', at(0, 0.2, 0.03), 4, 0.4))],
+  // Five leaves and a knobbly root. He grew this himself.
+  leaves: (skin, c) => [cyl(0.14, 0.28, 0.16, skin, { p: [0, 0.38, -0.03] }), ring(0.2, 0.025, c, { r: UP, p: [0, 0.38, -0.03] }), ...times(5, i => leaf(c, (i - 2) * 0.5, [(i - 2) * 0.05, 0.42, -0.04 - (i % 2) * 0.05], 1.25))],
+  // The tips of his hair are still burning.
+  ember: () => [[0.5, 1, 0.25, 0.42], [0.95, 0.75, 0.1, 0.5], [1, 0.25, -0.2, 0.42], [0.8, 0.9, -0.5, 0.45]].flatMap(([x, y, z, L]) => spikes('#ff7a3c', [[x, y, z, 0.17, 0.066]]).map(q => { const d = V([x, y, z]).normalize().multiplyScalar(L - 0.155); q.geo.translate(d.x, d.y, d.z); return glow(q); })),
   points: skin => both(s => [flat([[0, 0.06], [s * 0.26, 0.15], [0, -0.07]], 0.05, skin, { p: [s * 0.36, -0.02, 0] })]),
   // The ends of a candy wrapper, where ears would go.
   wrapper: (skin, c) => both(s => [cone(0.17, 0.26, c, { r: [0, 0, s * Math.PI / 2], s: [1, 1, 0.55], p: [s * 0.5, 0, -0.02] }, 9), ring(0.055, 0.026, skin, { r: [0, Math.PI / 2, 0], p: [s * 0.385, 0, -0.02] })]),
@@ -109,17 +135,28 @@ export function fighter({ skin = '#ffd2ad', eyes = 'fierce', eyeC, mouth = 'grin
   if (fur) o.push(...up(times(11, i => ball(0.085, fur, { p: [Math.cos(i * TAU / 11) * 0.25 * bulk, 0.86, Math.sin(i * TAU / 11) * 0.17] }))));
   if (tail) o.push(...up(times(8, i => ball(0.075 - i * 0.006, tail, { p: [0.05 + i * 0.075, 0.42 + Math.sin(i * 0.7) * 0.14, -0.18 - i * 0.03] }))));
   const face = [ball(R, skin, { s: [1, 0.92, 1] }), ...HAIR[hair](hairC, hair2), ...HORNS[horns](hornC), ...extra.flatMap(k => EXTRA[k](skin, extraC)), ...both(s => LOOK[eyes](s, eyeC, hair === 'none' ? INK : hairC)), ...(stache ? [] : [mark(0.014, INK, at(0.004, -0.1, 0.0), [1.5, 0.7, 0.4])]), ...(human ? both(s => [ball(0.085, skin, { s: [0.55, 1.1, 0.8], p: [s * 0.4, -0.03, 0.02] })]) : []), ...(blush ? both(s => [mark(0.05, blush, at(s * 0.255, -0.12, -0.002), [1.2, 0.7, 0.3])]) : []), ...(spots ? [[-0.2, 0.2], [0.05, 0.28], [0.22, 0.17]].map(([a, b]) => mark(0.04, spots, at(a, b), [1, 1, 0.3])) : []), ...TALK[mouth](), ...(stache ? STACHE[stache](stacheC) : []), ...fx.flatMap(f => FX[f]())];
-  o.push(...place(face, 0, 1.17 + T + (belly ? 0.05 : 0), 0.04, 0.92, 0, 0, LEAN[pose][0])); if (small !== 1) { for (const q of o) { q.geo.translate(0, -y, 0); q.geo.scale(small, small, small); q.geo.translate(0, y, 0); } }
+  o.push(...place(face, 0, 1.17 + T + (belly ? 0.05 : 0), 0.04, 0.97, 0, 0, LEAN[pose][0])); if (small !== 1) { for (const q of o) { q.geo.translate(0, -y, 0); q.geo.scale(small, small, small); q.geo.translate(0, y, 0); } }
   if (raw) return o; if (glowAura) o.push(...aura(glowAura, 1 + T * 0.5)); return inked([...o, ...stage(ground, 1.08)], 0.012);
+}
+
+// A bean gremlin. Plant it, water it, and stand well back. Its head is the bean and it has two leaves, claws, and no manners.
+export function bean({ skin = '#8cc152', leafC = '#4f8a3f', eyeC = '#ffd84a', belly = '#d8eeb0', pose = 'pounce', ground = '#8a5a3c', raw } = {}) {
+  const P = { pounce: [[[-0.36, 0.62, 0.1], [-0.4, 0.86, 0.26]], [[0.36, 0.62, 0.1], [0.4, 0.86, 0.26]]], sneer: [[[-0.36, 0.44, 0.02], [-0.2, 0.3, 0.2]], [[0.38, 0.52, 0.12], [0.46, 0.7, 0.3]]] }[pose], o = [];
+  o.push(ball(0.2, skin, { s: [1, 1.1, 0.95], p: [0, 0.42, 0] }), mark(0.15, belly, [0, 0.4, 0.13], [1, 1.1, 0.5]), ...both(s => [rod([s * 0.09, 0.32, 0], [s * 0.2, 0.2, 0.06], 0.062, skin), ball(0.095, skin, { s: [1, 0.6, 1.5], p: [s * 0.22, 0.135, 0.1] }), ...times(3, i => cone(0.022, 0.07, WHITE, { r: UP, p: [s * 0.22 + (i - 1) * 0.055, 0.12, 0.25] }, 6))]));
+  P.forEach(([e, h], i) => { const s = i ? 1 : -1; o.push(rod([s * 0.16, 0.5, 0], e, 0.045, skin), ball(0.05, skin, { p: e }), rod(e, h, 0.045, skin), ball(0.085, skin, { p: h }), ...times(3, k => cone(0.024, 0.1, WHITE, { r: [0.9, 0, 0], p: [h[0] + (k - 1) * 0.055, h[1] + 0.05, h[2] + 0.075] }, 6))); });
+  const face = [ball(R, skin, { s: [1.06, 0.92, 1] }), ball(0.2, skin, { s: [1.1, 0.9, 1], p: [-0.2, 0.24, -0.1] }), ball(0.2, skin, { s: [1.1, 0.9, 1], p: [0.2, 0.24, -0.1] }), cyl(0.03, 0.04, 0.14, leafC, { p: [0, 0.4, -0.04] }), leaf(leafC, 0.85, [0, 0.42, -0.04], 1.1), leaf(leafC, -0.7, [0, 0.42, -0.04], 0.9), ...LOOK.mischief(-1, eyeC), ...LOOK.mischief(1, eyeC), ...[[-0.26, 0.14], [0.27, 0.12], [0.22, -0.2]].map(([a, b], i) => mark(0.03 + i * 0.006, leafC, at(a, b), [1, 1, 0.3])), ...TALK.cackle()];
+  o.push(...place(face, 0, 0.9, 0.05, 0.92, 0, 0.06, pose === 'sneer' ? 0.16 : -0.06)); if (raw) return o; return inked([...o, ...stage(ground, 1.0)], 0.012);
 }
 
 // A hockey puck with a frozen star inside it.
 const puck = (x, y, z, k = 1) => place([cyl(0.2, 0.2, 0.12, '#2b303a', { r: UP }, 30), glow(ring(0.165, 0.016, '#7fe0ff', { p: [0, 0, 0.06] })), glow(star(0.14, '#c8f4ff', [0, 0, 0.066], 6, 0.3))], x, y, z, k);
 export const SHOUNEN = {
-  fighter,
+  fighter, bean,
+  // They sprout in rows. Do not turn your back on the fourth one.
+  patch: ({ crop = [] } = {}) => { const o = [box(1.75, 0.26, 0.95, '#8a5a3c', { p: [0, 0.14, 0] }), box(1.6, 0.06, 0.8, '#4a3026', { p: [0, 0.27, 0] }), ...both(s => box(0.1, 0.34, 1.0, '#b87a4a', { p: [s * 0.87, 0.16, 0] })), ...times(12, i => ball(0.05 + (i % 3) * 0.018, '#5f4032', { s: [1.2, 0.7, 1], p: [-0.7 + (i * 0.37) % 1.4, 0.3, i % 2 ? 0.32 : -0.28] }))]; crop.forEach((b, i) => o.push(...place(bean({ ...b, raw: true }), (i - 1) * 0.55, [0.17, 0.24, -0.05][i], [0.02, -0.12, 0.1][i], 0.74, (1 - i) * 0.25))); o.push(leaf('#6fae5a', 0.6, [0.68, 0.28, -0.25], 0.8), leaf('#6fae5a', -0.4, [0.68, 0.28, -0.25], 0.7)); return inked(o, 0.01); },
   // Six hockey pucks. Gather them all and a very large fish appears.
   pucks: () => inked([...puck(-0.42, 0.28, 0.1), ...puck(0, 0.28, 0.16), ...puck(0.42, 0.28, 0.1), ...puck(-0.21, 0.62, 0.04), ...puck(0.21, 0.62, 0.04), ...puck(0, 0.96, -0.02), ...stage('#8fd8ff', 1.75)]),
-  // A very large walleye, straight up out of the ice. Tired of being asked for a boat.
+  // A very large walleye, straight up out of the ice. It grants one wish.
   wishfish: () => {
     const C = new THREE.CatmullRomCurve3([[0.1, 0.1, -0.05], [0.16, 0.42, -0.08], [0.08, 0.8, -0.06], [-0.04, 1.12, 0.02], [-0.16, 1.36, 0.1]].map(p => V(p))), n = 13, o = [];
     for (let i = 0; i < n; i++) { const k = i / (n - 1), p = C.getPoint(k), r = 0.12 + Math.sin(Math.min(1, k * 1.25) * Math.PI * 0.68) * 0.21; o.push(ball(r, i % 3 ? '#c9962e' : '#7d6a2c', { s: [0.82, 1, 1], p: p.toArray() }), ball(r * 0.86, '#fff6dc', { s: [0.8, 1, 0.9], p: [p.x - 0.02, p.y - 0.02, p.z + r * 0.24] })); }

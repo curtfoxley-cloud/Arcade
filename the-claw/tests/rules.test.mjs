@@ -242,8 +242,8 @@ test('tickets from new finds, sales, collection marks, the daily visit, and the 
   const old = mem(); old.setItem('the-claw.save', JSON.stringify({ v: 1, tickets: 9, items: Object.fromEntries(COLLECTIONS[0].items.map(i => [i, 1])), floor: ['nowhere', 'kaiju'] })); const b = new Store(old); assert.equal(b.daily(), BONUS.daily); assert.equal(b.payMarks().length, 4); assert.deepEqual(b.s.floor, ['kaiju']);
 });
 test('everyone at the Tournament Arc has something of their own to yell', () => {
-  const st = STATIONS.find(s => s.id === 'arc'); assert.equal(st.items.length, 30); assert.equal(new Set(st.items.map(i => i.gag)).size, 30);
-  for (const i of st.items) { assert.ok(i.voice === 'charge' && i.gag.length <= 24, i.id); assert.ok(i.text.length <= 70, i.id); }
+  const st = STATIONS.find(s => s.id === 'arc'); assert.equal(st.items.length, 44); assert.equal(new Set(st.items.map(i => i.gag)).size, 44);
+  for (const i of st.items) { assert.ok(i.voice === 'charge' && i.gag.length <= 24, i.id); assert.ok(i.text.length <= 70, i.id); assert.ok(!/goku|vegeta|piccolo|\bbuu\b|\bkuu\b|\bduu\b|dabura|gomah|glorio|shenron|majin|saiyan|saiba|gotenks|gogeta|cabba|frost\b(?! star)|frieza|zamasu|\bkai\b|bjorn|sten\b/i.test(i.name + i.gag + i.text), i.id); }
 });
 test('Do Not Open: every incident can be finished, pays once, and copies no licensed names', async () => {
   const { CASES, fileReport, foundIn } = await import('../src/cases/files.js'), m = mem(), s = new Store(m), st = STATIONS.find(q => q.id === 'lab'); assert.equal(st.items.length, 30); assert.equal(new Set(st.items.map(i => i.gag)).size, 30);
