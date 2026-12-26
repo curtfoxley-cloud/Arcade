@@ -19,6 +19,7 @@ Android installs an update over the old app only when both have the same key. A 
 ## How it fits together
 
 - `shell.js` runs before the game. It swaps `localStorage` for a file the app owns, and it tells the Back button what to do. It uses `theClaw.mode` and `theClaw.input.onAction` from `src/main.js`.
+- The app is always sideways. To let it turn upright too, change `screenOrientation` in `AndroidManifest.xml` to `sensor`.
 - `page.mjs` puts `shell.js` in the page and hides the Full screen button.
 - `MainActivity.java` shows the page full screen. Do not use lambdas in it. The packaging tool cannot convert them.
 
