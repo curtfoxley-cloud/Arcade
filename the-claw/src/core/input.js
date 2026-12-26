@@ -22,8 +22,8 @@ export class Input {
     });
     addEventListener('keyup', e => { const a = KEYS[e.code]; if (a) this.keys.delete(a); });
     addEventListener('pointerdown', e => this.setDevice(e.pointerType === 'mouse' ? 'keys' : 'touch'), true);
-    const drop = () => { this.keys.clear(); this.virtual.clear(); this.touch.x = this.touch.y = 0; };
-    addEventListener('blur', drop); document.addEventListener('visibilitychange', drop);
+    this.drop = () => { this.keys.clear(); this.virtual.clear(); this.touch.x = this.touch.y = 0; };
+    addEventListener('blur', this.drop); document.addEventListener('visibilitychange', this.drop);
   }
   setDevice(d) { if (d !== this.device) { this.device = d; this.onDevice(d); } }
   held(a) { return this.keys.has(a) || this.pad.has(a) || this.virtual.has(a); }

@@ -1,6 +1,6 @@
 // Drives the built game in Chromium with a fake gamepad, real touch events, and the keyboard.
 // Run: node tests/e2e.mjs [path to chromium]. Writes screenshots to shots/.
-// ONLY=claw|late|ice|gasha|fleet|pull|collection|room|challenges|push|squishy|kaiju|flight|robots|cuties|arc|lab|zen|tickets|army|pinball|alley|tokens|phone runs one part. The parts are independent, so they can run side by side.
+// ONLY=claw|late|ice|gasha|fleet|pull|collection|room|challenges|push|squishy|kaiju|flight|robots|cuties|arc|lab|zen|tickets|army|pinball|alley|tokens|phone|turn runs one part. The parts are independent, so they can run side by side.
 import { chromium } from 'playwright-core'; import { mkdirSync } from 'node:fs'; import assert from 'node:assert/strict';
 mkdirSync('shots', { recursive: true });
 const exe = process.argv[2] ?? process.env.CHROMIUM ?? '/opt/pw-browsers/chromium', url = 'file://' + new URL('../dist/index.html', import.meta.url).pathname;
@@ -18,7 +18,7 @@ const get = (p, f) => p.evaluate(f), press = async (p, i) => { await p.evaluate(
 // Steer with the stick toward the easiest-looking prize. After a miss, try a different one, the way a person would.
 const steer = async (p, set) => { for (let i = 0; i < 80; i++) { const d = await get(p, () => { const { cw, ctl } = theClaw; const seen = globalThis.missed ??= new Set(), list = cw.prizes.map(q => [q, q.body.translation()]), T = list.map(q => q[1]); globalThis.goal ??= T.map(u => [u, Math.min(...T.filter(v => v !== u).map(v => Math.hypot(u.x - v.x, u.z - v.z) + Math.max(0, u.y - v.y))) + u.y * 0.8]).filter(([u]) => Math.abs(u.x) < 2.3 && Math.abs(u.z) < 1.4).sort((a, b) => seen.has(list.find(q => q[1] === a[0])[0]) - seen.has(list.find(q => q[1] === b[0])[0]) || b[1] - a[1])[0][0]; const pick = list.find(q => q[1] === goal); if (pick) seen.add(pick[0]); return [goal.x - cw.target.x, goal.z - cw.target.z]; }); if (Math.hypot(...d) < 0.06) break; await set(d.map(n => Math.max(-1, Math.min(1, n * 2.5)))); await adv(p, 0.05); } await set([0, 0]); await adv(p, 0.3); await p.evaluate(() => { goal = undefined; }); };
 
-const only = process.env.ONLY, parts = ['claw', 'late', 'ice', 'gasha', 'fleet', 'pull', 'collection', 'room', 'challenges', 'push', 'squishy', 'kaiju', 'flight', 'robots', 'cuties', 'arc', 'lab', 'zen', 'tickets', 'army', 'pinball', 'alley', 'tokens', 'phone']; assert.ok(!only || parts.includes(only), 'ONLY must be one of ' + parts); const runs = n => !only || only === n; let p, deck;
+const only = process.env.ONLY, parts = ['claw', 'late', 'ice', 'gasha', 'fleet', 'pull', 'collection', 'room', 'challenges', 'push', 'squishy', 'kaiju', 'flight', 'robots', 'cuties', 'arc', 'lab', 'zen', 'tickets', 'army', 'pinball', 'alley', 'tokens', 'phone', 'turn']; assert.ok(!only || parts.includes(only), 'ONLY must be one of ' + parts); const runs = n => !only || only === n; let p, deck;
 // Each Steam Deck part starts from a new save at 1280x800, gamepad only, with the first machine focused on the home screen.
 const openDeck = async () => { deck = await b.newContext({ viewport: { width: 1280, height: 800 } }); p = await open(deck); await p.evaluate(() => { padOn = true; }); await adv(p, 0.5); await press(p, 15); await press(p, 14); };
 // Walk the D-pad from the first machine to another one.
@@ -300,5 +300,22 @@ await p.evaluate(() => { theClaw.go('claw'); theClaw.cw.target.x = 0.5; }); awai
 // Lower with one thumb still on the joystick.
 await p.evaluate(() => { theClaw.go('claw'); theClaw.cw.target.x = 0.5; theClaw.ctl.vel.x = 0; }); await adv(p, 0.3); const D = await p.locator('#dropBtn').boundingBox(), dc = [D.x + D.width / 2, D.y + D.height / 2]; await touch('touchStart', [jc]); await touch('touchStart', [jc, dc]); await touch('touchEnd', [jc]); await touch('touchEnd', []); assert.equal(await get(p, () => theClaw.ctl.state), 'lower', 'two-finger lower'); await adv(p, 12); if (await get(p, () => theClaw.mode) === 'reveal') await shot(p, 'phone-win');
 await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(500); for (const m of ['home', 'claw', 'gasha', 'pull', 'collection']) { await p.evaluate(m => theClaw.go(m), m); await adv(p, 0.5); await shot(p, 'tall-' + m); }
+}
+if (runs('turn')) {
+// Turning the phone. The picture must follow, even when the browser reports the old size at first and sends no second event.
+  const ph = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); p = await open(ph); await adv(p, 0.3); await shot(p, 'turn-tall');
+  const fits = () => p.evaluate(() => { const v = theClaw.view, c = v.r.domElement; return Math.abs(v.cam.aspect - innerWidth / innerHeight) < 0.01 && Math.abs(c.width / c.height - innerWidth / innerHeight) < 0.02; });
+  for (const m of ['home', 'claw', 'gasha', 'pull', 'collection', 'room', 'pinball', 'alley']) for (const [w, h] of [[844, 390], [390, 844]]) {
+    await p.evaluate(m => theClaw.go(m), m); await adv(p, 0.2);
+    await p.evaluate(([w, h]) => { for (const [k, v] of [['innerWidth', w], ['innerHeight', h]]) Object.defineProperty(window, k, { get: () => v, configurable: true }); theClaw.input.touch.x = 1; }, [h, w]);
+    await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(120); assert.equal(await fits(), true, 'still the old size');
+    // The true size arrives late, in silence.
+    await p.evaluate(([w, h]) => { for (const [k, v] of [['innerWidth', w], ['innerHeight', h]]) Object.defineProperty(window, k, { get: () => v, configurable: true }); }, [w, h]); await p.waitForTimeout(150);
+    assert.ok(await fits(), `${m} kept its old shape at ${w} by ${h}`); assert.equal(await get(p, () => theClaw.input.touch.x), 0, 'a held stick survived the turn');
+    await p.evaluate(() => theClaw.frame(1 / 60)); assert.ok(await get(p, () => theClaw.view.cam.position.distanceTo(theClaw.view.pos) < 0.05), `${m}: the camera is still drifting`);
+  }
+  // Play sideways goes full screen and asks to stay in landscape.
+  await p.evaluate(() => { theClaw.go('home'); globalThis.asked = []; document.documentElement.requestFullscreen = async () => { asked.push('full'); }; screen.orientation.lock = async q => { asked.push(q); }; }); await adv(p, 0.2); await p.tap('#turnBtn'); await p.waitForTimeout(100); assert.deepEqual(await get(p, () => asked), ['full', 'landscape']);
+  await p.setViewportSize({ width: 844, height: 390 }); await adv(p, 0.2); assert.equal(await p.isVisible('#turnBtn'), false, 'no need for it sideways');
 }
 await b.close(); console.log(`${only ?? 'all'}: ${(performance.now() / 1000).toFixed(0)} s`); assert.deepEqual(errors, []); console.log('e2e ok, no console errors, no network requests');

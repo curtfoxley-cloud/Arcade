@@ -9,15 +9,15 @@ const plain = q => (q.m = 'plain', q), glow = q => (q.m = 'glow', q);
 // ---- Faces: the eyes of people who have trained for this ----
 const LOOK = {
   ...EYES,
-  fierce: (s, c = '#2f7fc0') => [plain(flat([[s * 0.045, -0.075], [s * 0.2, -0.05], [s * 0.225, 0.075], [s * 0.05, 0.0]], 0.02, WHITE, { p: at(0, 0, -0.012) })), mark(0.034, c, at(s * 0.115, -0.026, 0.012), [0.85, 1.15, 0.4]), mark(0.016, INK, at(s * 0.112, -0.026, 0.026)), pill(0.018, 0.17, INK, { r: [0, 0, Math.PI / 2 + s * 0.42], p: at(s * 0.135, 0.052, 0.014), m: 'plain' })],
-  evil: (s, c = '#ffdf3a') => [plain(flat([[s * 0.04, -0.05], [s * 0.19, -0.05], [s * 0.235, 0.075], [s * 0.05, 0.005]], 0.022, INK, { p: at(0, 0, -0.012) })), mark(0.024, c, at(s * 0.12, -0.016, 0.018)), pill(0.014, 0.15, INK, { r: [0, 0, Math.PI / 2 + s * 0.55], p: at(s * 0.14, 0.07, 0.014), m: 'plain' })],
+  fierce: (s, c = '#2f7fc0', brow = INK) => [plain(flat([[s * 0.055, -0.07], [s * 0.19, -0.06], [s * 0.245, 0.07], [s * 0.225, 0.105], [s * 0.05, 0.045]], 0.02, WHITE, { p: at(0, 0, -0.014) })), mark(0.066, INK, at(s * 0.135, 0.004, 0.02), [0.82, 1.1, 0.3]), mark(0.055, c, at(s * 0.135, -0.002, 0.029), [0.82, 1.08, 0.3]), mark(0.026, INK, at(s * 0.133, 0.002, 0.041), [0.8, 1.3, 0.3]), mark(0.02, WHITE, at(s * 0.133 - 0.018, 0.034, 0.045)), mark(0.01, WHITE, at(s * 0.133 + 0.02, -0.036, 0.045)), pill(0.012, 0.19, INK, { r: [0, 0, Math.PI / 2 + s * 0.33], p: at(s * 0.14, 0.078, 0.022), m: 'plain' }), plain(flat([[s * 0.03, 0.085], [s * 0.05, 0.045], [s * 0.27, 0.165], [s * 0.21, 0.19]], 0.035, brow, { p: at(0, 0.062, -0.035) }))],
+  evil: (s, c = '#ffdf3a') => [plain(flat([[s * 0.03, -0.075], [s * 0.18, -0.085], [s * 0.265, 0.1], [s * 0.045, 0.01]], 0.022, INK, { p: at(0, 0, -0.012) })), glow(mark(0.046, c, at(s * 0.13, -0.012, 0.03), [0.95, 1.05, 0.35])), mark(0.018, INK, at(s * 0.128, -0.012, 0.045), [0.55, 1.7, 0.3]), mark(0.012, WHITE, at(s * 0.128 - 0.016, 0.014, 0.05)), pill(0.02, 0.17, INK, { r: [0, 0, Math.PI / 2 + s * 0.5], p: at(s * 0.15, 0.088, 0.014), m: 'plain' })],
   squint: s => [pill(0.014, 0.1, INK, { r: [0, 0, Math.PI / 2 + s * 0.12], p: at(s * 0.14, 0.0, 0.006), m: 'plain' })],
 };
 const TALK = {
   ...MOUTHS,
-  yell: () => [plain(flat([[-0.1, 0.05], [0.1, 0.05], [0.075, -0.075], [-0.075, -0.075]], 0.02, INK, { p: at(0, -0.17, -0.002) })), plain(flat([[-0.082, 0.04], [0.082, 0.04], [0.078, 0.014], [-0.078, 0.014]], 0.022, WHITE, { p: at(0, -0.17, 0.006) })), mark(0.04, '#ff7f8c', at(0, -0.215, 0.012), [1.1, 0.55, 0.3])],
-  grin: () => [plain(flat([[-0.11, 0.045], [0.12, 0.06], [0.07, -0.045], [-0.05, -0.05]], 0.02, INK, { p: at(0, -0.15, 0) })), plain(flat([[-0.092, 0.034], [0.1, 0.045], [0.062, -0.026], [-0.044, -0.03]], 0.022, WHITE, { p: at(0, -0.15, 0.006) }))],
-  fangs: () => [...TALK.grin(), ...both(s => [plain(cone(0.018, 0.05, WHITE, { r: [Math.PI, 0, 0], p: at(s * 0.055, -0.175, 0.03) }, 6))])],
+  yell: () => [plain(flat([[-0.1, 0.05], [0.1, 0.05], [0.075, -0.075], [-0.075, -0.075]], 0.02, INK, { p: at(0, -0.195, -0.002) })), plain(flat([[-0.082, 0.04], [0.082, 0.04], [0.078, 0.014], [-0.078, 0.014]], 0.022, WHITE, { p: at(0, -0.195, 0.006) })), mark(0.04, '#ff7f8c', at(0, -0.24, 0.012), [1.1, 0.55, 0.3])],
+  grin: () => [plain(flat([[-0.11, 0.045], [0.12, 0.06], [0.07, -0.045], [-0.05, -0.05]], 0.02, INK, { p: at(0, -0.185, 0) })), plain(flat([[-0.092, 0.034], [0.1, 0.045], [0.062, -0.026], [-0.044, -0.03]], 0.022, WHITE, { p: at(0, -0.185, 0.006) }))],
+  fangs: () => [...TALK.grin(), ...both(s => [plain(cone(0.018, 0.05, WHITE, { r: [Math.PI, 0, 0], p: at(s * 0.055, -0.21, 0.03) }, 6))])],
 };
 // Spikes: each one is [side, up, forward, length, width], pushed out from the skull in that direction.
 const spikes = (c, list) => list.map(([x, y, z, L, w]) => { const d = V([x, y, z]).normalize(), q = cone(w, L, c, { s: [1, 1, 0.75] }, 7); q.geo.translate(0, L / 2, 0); q.geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V([0, 1, 0]), d)); q.geo.translate(d.x * 0.29, d.y * 0.29 + 0.03, d.z * 0.29 - 0.03); return q; });
@@ -59,13 +59,13 @@ const EXTRA = {
 // ---- Poses: the elbow and the hand, for the left arm on screen and then the right one ----
 const POSE = {
   power: [[[-0.42, 0.62, 0.08], [-0.33, 0.45, 0.24]], [[0.42, 0.62, 0.08], [0.33, 0.45, 0.24]]],
-  punch: [[[-0.4, 0.66, 0.0], [-0.3, 0.62, 0.22]], [[0.36, 0.8, 0.24], [0.24, 0.84, 0.56]]],
+  punch: [[[-0.42, 0.62, 0.0], [-0.34, 0.6, 0.24]], [[0.4, 0.72, 0.24], [0.3, 0.74, 0.62]]],
   charge: [[[-0.14, 0.62, 0.26], [0.16, 0.5, 0.4]], [[0.44, 0.62, 0.02], [0.36, 0.45, 0.3]]],
-  sky: [[[-0.42, 0.62, 0.05], [-0.34, 0.44, 0.18]], [[0.4, 1.0, 0.0], [0.34, 1.36, 0.02]]],
-  both: [[[-0.44, 1.0, 0.0], [-0.42, 1.36, 0.04]], [[0.44, 1.0, 0.0], [0.42, 1.36, 0.04]]],
+  sky: [[[-0.42, 0.62, 0.05], [-0.34, 0.44, 0.18]], [[0.52, 0.98, 0.0], [0.5, 1.4, 0.02]]],
+  both: [[[-0.54, 0.96, 0.0], [-0.55, 1.36, 0.04]], [[0.54, 0.96, 0.0], [0.55, 1.36, 0.04]]],
   hips: [[[-0.46, 0.62, 0.0], [-0.24, 0.48, 0.12]], [[0.46, 0.62, 0.0], [0.24, 0.48, 0.12]]],
   folded: [[[-0.34, 0.6, 0.18], [0.1, 0.64, 0.29]], [[0.34, 0.6, 0.18], [-0.1, 0.7, 0.29]]],
-  point: [[[-0.46, 0.62, 0.0], [-0.24, 0.48, 0.12]], [[0.36, 0.82, 0.18], [0.44, 0.95, 0.5]]],
+  point: [[[-0.46, 0.62, 0.0], [-0.24, 0.48, 0.12]], [[0.42, 0.74, 0.2], [0.5, 0.86, 0.54]]],
   hold: [[[-0.42, 0.62, 0.05], [-0.34, 0.45, 0.2]], [[0.42, 0.64, 0.1], [0.4, 0.62, 0.32]]],
 };
 const PROP = {
@@ -79,21 +79,37 @@ const PROP = {
 // Flames that stand around a fighter who is about to do something.
 const aura = (c, k = 1) => times(13, i => { const a = i * TAU / 13, h = (0.75 + (i * 7 % 5) * 0.16) * k, q = cone(0.17 * k, h, c, { s: [1, 1, 0.45] }, 7); q.geo.rotateY(Math.PI / 2 - a); q.geo.translate(Math.cos(a) * 0.5 * k, h / 2 + 0.07, Math.sin(a) * 0.4 * k - 0.05); q.m = 'clear'; q.hit = false; return q; });
 
+// A flat, square chest, like a door with opinions. Muscles are drawn on with ink lines, never built out.
+const chest = ({ bulk, open, skin, coat, trim, belt }) => {
+  const w = 0.25 * bulk, b = 0.135 * Math.sqrt(bulk), d = 0.2 + 0.05 * bulk, z = d / 2 + 0.012, W = Math.sqrt(bulk), line = (p, q, t = 0.009) => plain(rod([...p, z], [...q, z], t, INK));
+  // The width of the chest at a height above its middle.
+  const at = y => b + (w - b) * Math.min(1, (y + 0.17) / 0.27);
+  const o = [flat([[-b, -0.17], [b, -0.17], [w, 0.1], [w * 0.86, 0.19], [-w * 0.86, 0.19], [-w, 0.1]], d, open ? skin : coat, { p: [0, 0.64, 0] })];
+  if (open) o.push(line([0, 0.77], [0, 0.52]), ...both(s => [line([s * 0.025, 0.685], [s * at(0.05) * 0.62, 0.7]), line([s * 0.02, 0.625], [s * 0.075 * W, 0.63], 0.007), line([s * 0.02, 0.57], [s * 0.07 * W, 0.575], 0.007), flat([[s * w * 0.42, 0.2], [s * w * 0.92, 0.2], [s * (w + 0.02), 0.09], [s * (b + 0.02), -0.18], [s * b * 0.72, -0.18], [s * at(0.02) * 0.74, 0.02]], d + 0.05, coat, { p: [0, 0.64, 0] })]));
+  else o.push(plain(flat([[-0.085 * W, 0.2], [0.085 * W, 0.2], [0, 0.06]], 0.012, skin, { p: [0, 0.64, z - 0.004] })), plain(rod([-0.1 * W, 0.84, z], [0.05, 0.53, z], 0.022, trim)), plain(rod([0.1 * W, 0.84, z], [0, 0.66, z], 0.022, trim)), line([at(0.0) * 0.9, 0.6], [at(-0.05) * 0.62, 0.575], 0.007), line([-at(0.0) * 0.9, 0.6], [-at(-0.05) * 0.62, 0.575], 0.007));
+  // The sash, with a proper knot and two loose ends.
+  const y = 0.47, zz = 0.13 * W + 0.02; o.push(cyl(b * 1.08, b * 1.12, 0.085, belt, { s: [1, 1, 0.92], p: [0, y, 0] }, 22), ball(0.045, belt, { s: [1.15, 0.9, 0.8], p: [0.06, y, zz] }), flat([[0, 0], [-0.045, -0.2], [0.035, -0.235], [0.05, 0]], 0.03, belt, { p: [0.04, y, zz] }), flat([[0, 0], [0.085, -0.17], [0.15, -0.12], [0.04, 0.02]], 0.03, belt, { p: [0.07, y, zz] }));
+  return o;
+};
+// How the head tips in each pose, and which foot goes in front.
+const LEAN = { power: [0.05, 0.05], punch: [-0.1, 0.1], charge: [0.13, -0.08], sky: [-0.12, 0.05], both: [0, 0.04], hips: [0.1, 0], folded: [-0.07, 0], point: [-0.13, 0.08], hold: [0.09, 0.03] };
+
 export function fighter({ skin = '#ffd2ad', eyes = 'fierce', eyeC, mouth = 'grin', stache, stacheC = WHITE, hair = 'none', hairC = INK, hair2 = hairC, horns = 'none', hornC = '#f0e2c4', extra = [], extraC = RED, blush, fx = [], coat = '#e8772e', trim = '#2f5f9a', pants = coat, boots = '#2f3a5a', belt = trim, open, bulk = 1, tall = 0, small = 1, legs = 'stand', pose = 'power', prop, propC = '#8fe0ff', cape, capeC, fur, belly, stripes, tail, spots, glowAura, ground = '#ffe08a', raw } = {}) {
+  const human = skin === '#ffd2ad'; if (human) blush ??= '#ff9f8f';
   const o = [], y = 0.08, T = tall, cuff = belt; const up = list => { for (const q of list) q.geo.translate(0, T, 0); return list; };
   if (legs === 'smoke') o.push(...times(9, i => { const k = i / 8, r = 0.05 + k * 0.23; return part(new THREE.TorusGeometry(r * 0.62, r * 0.5, 10, 20), i % 2 ? pants : trim, { r: UP, p: [Math.sin(k * 5) * 0.14 * (1 - k), y + 0.05 + k * 0.36, 0] }); }));
   else if (legs === 'gown') o.push(cyl(0.16, 0.36, 0.42 + T, pants, { p: [0, y + 0.21 + T / 2, 0] }, 26), part(new THREE.TorusGeometry(0.35, 0.03, 8, 28), trim, { r: UP, p: [0, y + 0.03, 0] }));
-  else o.push(...both(s => { const w = legs === 'low' ? 0.24 : 0.15; return [rod([s * 0.09, 0.44 + T, 0], [s * w, 0.2, 0.02], 0.1 * Math.sqrt(bulk), pants, {}, 0.115 * Math.sqrt(bulk)), cyl(0.085, 0.09, 0.12, boots, { p: [s * w, y + 0.1, 0.02] }), ball(0.1, boots, { s: [0.9, 0.62, 1.45], p: [s * w * 1.05, y + 0.06, 0.07] })]; }));
+  else o.push(...both(s => { const w = legs === 'low' ? 0.26 : 0.17, f = 0.02 + s * LEAN[pose][1]; return [rod([s * 0.085, 0.45 + T, 0], [s * w, 0.21, f], 0.108 * Math.sqrt(bulk), pants, {}, 0.115 * Math.sqrt(bulk)), cyl(0.112, 0.092, 0.13, boots, { p: [s * w, y + 0.12, f] }), ring(0.105, 0.022, trim, { r: UP, p: [s * w, y + 0.18, f] }), ball(0.118, boots, { s: [0.95, 0.66, 1.45], p: [s * w * 1.05, y + 0.07, f + 0.06] })]; }));
   // The chest is a wedge. A belly is a ball.
-  if (belly) o.push(...up([ball(0.33 * bulk, open ? skin : coat, { s: [1.05, 0.98, 0.95], p: [0, 0.62, 0.02] }), ...(open ? both(s => [flat([[0, 0.26], [s * 0.16, 0.24], [s * 0.3, -0.02], [s * 0.2, -0.2], [s * 0.11, 0]], 0.05, coat, { r: [0, s * 0.62, 0], p: [s * 0.13, 0.64, 0.24 * bulk] })]) : []), ...(stripes ? times(3, i => part(new THREE.TorusGeometry(0.335 * bulk * Math.sqrt(1 - ((i - 1) * 0.5) ** 2), 0.03, 8, 32), stripes, { r: [Math.PI / 2 + 0.25, 0, 0], p: [0, 0.62 + (i - 1) * 0.16 * bulk, 0.02] })) : []), part(new THREE.TorusGeometry(0.255 * bulk, 0.045, 8, 28), belt, { r: UP, p: [0, 0.43, 0] })]));
-  else o.push(...up([cyl(0.225 * bulk, 0.14 * Math.sqrt(bulk), 0.36, coat, { s: [1, 1, 0.78], p: [0, 0.64, 0] }, 22), ...both(s => [ball(0.105 * bulk, open ? skin : coat, { s: [1.05, 0.8, 0.6], p: [s * 0.095 * bulk, 0.73, 0.115 * bulk] })]), ...(open ? [flat([[-0.1, 0.12], [0.1, 0.12], [0.04, -0.16], [-0.04, -0.16]], 0.02, skin, { p: [0, 0.64, 0.145 * bulk] })] : both(s => [plain(rod([s * 0.11, 0.81, 0.13 * bulk], [0, 0.58, 0.155 * bulk], 0.02, trim))])), cyl(0.155 * Math.sqrt(bulk), 0.155 * Math.sqrt(bulk), 0.075, belt, { s: [1, 1, 0.85], p: [0, 0.465, 0] }, 22), ...both(s => [flat([[0, 0], [s * 0.05, -0.17], [s * 0.1, -0.15], [s * 0.035, 0.02]], 0.03, belt, { p: [0.05, 0.46, 0.15 * Math.sqrt(bulk)] })])]));
-  for (const [i, s] of [[0, -1], [1, 1]]) { const [e, h] = POSE[pose][i], t = 0.068 * Math.sqrt(bulk) * (bulk > 1.2 ? 1.12 : 1); o.push(...up([ball(0.1 * Math.sqrt(bulk), open ? skin : coat, { p: [s * 0.225 * bulk, 0.79, 0] }), rod([s * 0.225 * bulk, 0.79, 0], e, t, skin, {}, t * 1.1), ball(t * 1.08, skin, { p: e }), rod(e, h, t * 1.05, skin, {}, t * 0.8), rod([e[0] + (h[0] - e[0]) * 0.55, e[1] + (h[1] - e[1]) * 0.55, e[2] + (h[2] - e[2]) * 0.55], [e[0] + (h[0] - e[0]) * 0.9, e[1] + (h[1] - e[1]) * 0.9, e[2] + (h[2] - e[2]) * 0.9], t * 1.16, cuff), ball(0.082 * Math.sqrt(bulk), skin, { p: h })])); }
+  if (belly) o.push(...up([ball(0.33 * bulk, open ? skin : coat, { s: [1.05, 0.98, 0.95], p: [0, 0.62, 0.02] }), ...(open && bulk < 1.3 ? both(s => [flat([[0, 0.26], [s * 0.16, 0.24], [s * 0.3, -0.02], [s * 0.2, -0.2], [s * 0.11, 0]], 0.05, coat, { r: [0, s * 0.62, 0], p: [s * 0.13, 0.64, 0.24 * bulk] })]) : []), ...(stripes ? times(3, i => part(new THREE.TorusGeometry(0.335 * bulk * Math.sqrt(1 - ((i - 1) * 0.5) ** 2), 0.03, 8, 32), stripes, { r: [Math.PI / 2 + 0.25, 0, 0], p: [0, 0.62 + (i - 1) * 0.16 * bulk, 0.02] })) : []), part(new THREE.TorusGeometry(0.255 * bulk, 0.045, 8, 28), belt, { r: UP, p: [0, 0.43, 0] })]));
+  else o.push(...up(chest({ bulk, open, skin, coat, trim, belt })));
+  for (const [i, s] of [[0, -1], [1, 1]]) { const [e, h] = POSE[pose][i], t = 0.068 * Math.sqrt(bulk) * (bulk > 1.2 ? 1.12 : 1); o.push(...up([ball(0.108 * Math.sqrt(bulk), coat, { s: [1, 0.95, 1], p: [s * 0.24 * bulk, 0.775, 0] }), rod([s * 0.225 * bulk, 0.79, 0], e, t, skin, {}, t * 1.1), ball(t * 1.08, skin, { p: e }), rod(e, h, t * 1.05, skin, {}, t * 0.8), rod([e[0] + (h[0] - e[0]) * 0.55, e[1] + (h[1] - e[1]) * 0.55, e[2] + (h[2] - e[2]) * 0.55], [e[0] + (h[0] - e[0]) * 0.9, e[1] + (h[1] - e[1]) * 0.9, e[2] + (h[2] - e[2]) * 0.9], t * 1.16, cuff), ball(0.108 * Math.sqrt(bulk), skin, { s: [1, 0.94, 1], p: h }), ball(0.042 * Math.sqrt(bulk), skin, { s: [1, 1.3, 1], p: [h[0] - s * 0.07, h[1] + 0.035, h[2] + 0.075] })])); }
   if (prop) o.push(...up(PROP[prop](propC, trim)));
   if (cape) { const g = new THREE.PlaneGeometry(1, 1, 16, 8), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), v = 0.5 - p.getY(i); p.setXYZ(i, x * (0.55 * bulk + v * 0.5), 0.9 + T - v * (0.8 + T), -0.13 - v * 0.24 + Math.cos(x * 14) * 0.035 * v); } g.computeVertexNormals(); o.push(part(g, capeC, {}), ...up(both(s => [flat([[0, 0], [s * 0.2, 0.2], [s * 0.3, 0.02], [s * 0.12, -0.08]], 0.09, capeC, { p: [s * 0.13, 0.84, -0.09] })]))); }
   if (fur) o.push(...up(times(11, i => ball(0.085, fur, { p: [Math.cos(i * TAU / 11) * 0.25 * bulk, 0.86, Math.sin(i * TAU / 11) * 0.17] }))));
   if (tail) o.push(...up(times(8, i => ball(0.075 - i * 0.006, tail, { p: [0.05 + i * 0.075, 0.42 + Math.sin(i * 0.7) * 0.14, -0.18 - i * 0.03] }))));
-  const face = [ball(R, skin, { s: [1, 0.92, 1] }), ...HAIR[hair](hairC, hair2), ...HORNS[horns](hornC), ...extra.flatMap(k => EXTRA[k](skin, extraC)), ...both(s => LOOK[eyes](s, eyeC)), ...(blush ? both(s => [mark(0.05, blush, at(s * 0.255, -0.12, -0.002), [1.2, 0.7, 0.3])]) : []), ...(spots ? [[-0.2, 0.2], [0.05, 0.28], [0.22, 0.17]].map(([a, b]) => mark(0.04, spots, at(a, b), [1, 1, 0.3])) : []), ...TALK[mouth](), ...(stache ? STACHE[stache](stacheC) : []), ...fx.flatMap(f => FX[f]())];
-  o.push(...place(face, 0, 1.12 + T + (belly ? 0.05 : 0), 0.03, 0.8)); if (small !== 1) { for (const q of o) { q.geo.translate(0, -y, 0); q.geo.scale(small, small, small); q.geo.translate(0, y, 0); } }
+  const face = [ball(R, skin, { s: [1, 0.92, 1] }), ...HAIR[hair](hairC, hair2), ...HORNS[horns](hornC), ...extra.flatMap(k => EXTRA[k](skin, extraC)), ...both(s => LOOK[eyes](s, eyeC, hair === 'none' ? INK : hairC)), ...(stache ? [] : [mark(0.014, INK, at(0.004, -0.1, 0.0), [1.5, 0.7, 0.4])]), ...(human ? both(s => [ball(0.085, skin, { s: [0.55, 1.1, 0.8], p: [s * 0.4, -0.03, 0.02] })]) : []), ...(blush ? both(s => [mark(0.05, blush, at(s * 0.255, -0.12, -0.002), [1.2, 0.7, 0.3])]) : []), ...(spots ? [[-0.2, 0.2], [0.05, 0.28], [0.22, 0.17]].map(([a, b]) => mark(0.04, spots, at(a, b), [1, 1, 0.3])) : []), ...TALK[mouth](), ...(stache ? STACHE[stache](stacheC) : []), ...fx.flatMap(f => FX[f]())];
+  o.push(...place(face, 0, 1.17 + T + (belly ? 0.05 : 0), 0.04, 0.92, 0, 0, LEAN[pose][0])); if (small !== 1) { for (const q of o) { q.geo.translate(0, -y, 0); q.geo.scale(small, small, small); q.geo.translate(0, y, 0); } }
   if (raw) return o; if (glowAura) o.push(...aura(glowAura, 1 + T * 0.5)); return inked([...o, ...stage(ground, 1.08)], 0.012);
 }
 
