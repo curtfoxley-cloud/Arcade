@@ -27,6 +27,8 @@ const TALK = {
 // Spikes: each one is [side, up, forward, length, width], pushed out from the skull in that direction.
 const spikes = (c, list) => list.map(([x, y, z, L, w]) => { const d = V([x, y, z]).normalize(), q = cone(w, L, c, { s: [1, 1, 0.75] }, 7); q.geo.translate(0, L / 2, 0); q.geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V([0, 1, 0]), d)); q.geo.translate(d.x * 0.29, d.y * 0.29 + 0.03, d.z * 0.29 - 0.03); return q; });
 const skull = c => ball(0.42, c, { s: [1, 0.97, 0.9], p: [0, 0.045, -0.075] });
+// Blunt sugar bumps, spread evenly over the top and sides of the head.
+const spots = (c, c2) => times(17, i => { const y = 1 - i * 0.06, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.4, x = Math.cos(a) * r, z = Math.sin(a) * r; return z > 0.55 && y < 0.55 ? [] : [ball(0.095, i % 3 ? c : c2, { p: [x * 0.43, y * 0.42 + 0.04, z * 0.39 - 0.06] })]; });
 const HAIR = {
   none: () => [],
   // Blown sideways, by weather nobody else feels.
@@ -37,8 +39,6 @@ const HAIR = {
   river: c => [...HAIR.blaze(c), ...times(5, i => { const q = cone(0.17, 1.15, c, { s: [1, 1, 0.6], r: [Math.PI, 0, 0] }, 7); q.geo.rotateZ((i - 2) * 0.17); q.geo.translate((i - 2) * 0.15, -0.36 - Math.abs(i - 2) * -0.05, -0.34); return q; })],
   sharp: c => [skull(c), ...spikes(c, [[0, 0.7, -1, 0.42, 0.18], [0.5, 0.6, -0.8, 0.38, 0.16], [-0.5, 0.6, -0.8, 0.38, 0.16], [0, 1, -0.3, 0.32, 0.17], [0, 0.1, -1, 0.36, 0.16]]), plain(flat([[-0.13, 0.05], [0, -0.09], [0.13, 0.05], [0, 0.12]], 0.03, c, { p: at(0, 0.2, 0.008) }))],
   topknot: c => [skull(c), cyl(0.05, 0.06, 0.09, RED, { p: [0, 0.45, -0.08] }), ...spikes(c, [[0, 1, -0.3, 0.42, 0.11], [0.35, 1, -0.4, 0.34, 0.1], [-0.35, 1, -0.4, 0.34, 0.1]]).map(q => (q.geo.translate(0, 0.2, 0.02), q))],
-  // Soft serve, on a head.
-  swirl: (c, c2) => [...times(5, i => part(new THREE.TorusGeometry(0.29 - i * 0.055, 0.105 - i * 0.013, 10, 24), i % 2 ? c2 : c, { r: UP, p: [i * 0.012, 0.25 + i * 0.105, -0.03] })), cone(0.07, 0.2, c, { r: [0, 0, -0.5], p: [0.1, 0.78, -0.03] })],
   long: c => [skull(c), ...both(s => [pill(0.12, 0.5, c, { p: [s * 0.36, -0.2, -0.05], r: [0, 0, s * 0.12] })]), pill(0.24, 0.45, c, { s: [1.3, 1, 0.6], p: [0, -0.25, -0.3] })],
 };
 Object.assign(HAIR, {
@@ -48,10 +48,22 @@ Object.assign(HAIR, {
   comet: (c, c2) => [...HAIR.blaze(c), cyl(0.09, 0.09, 0.1, c2, { r: [1.1, 0, 0], p: [0, 0.16, -0.46] }), ...times(3, i => { const q = cone(0.15, 0.95, c, { s: [1, 1, 0.7], r: [Math.PI, 0, 0] }, 7); q.geo.rotateZ((i - 1) * 0.3 + 0.12); q.geo.translate((i - 1) * 0.12 + 0.05, -0.3, -0.5); return q; })],
   // Shaved ice, with syrup.
   ice: (c, c2) => [skull(c), ...times(16, i => { const a = i * 2.4, r = 0.3 * Math.sqrt((i + 0.5) / 16), h = 0.5 - r * 0.9; return ball(0.115, i % 5 === 0 ? c2 : c, { p: [Math.cos(a) * r, h + 0.03, Math.sin(a) * r * 0.9 - 0.06] }); }), ball(0.2, c2, { s: [1.15, 0.55, 1.05], p: [0.02, 0.55, -0.05] }), ...spikes('#c4f0ff', [[-0.9, 0.7, 0.1, 0.34, 0.09], [0.9, 0.7, 0.1, 0.34, 0.09], [-1, 0.15, -0.1, 0.26, 0.08], [1, 0.15, -0.1, 0.26, 0.08]])],
-  // A swirl on top and one on each side, like a very good sundae.
-  buns: (c, c2) => [...HAIR.swirl(c, c2), ...both(s => place(HAIR.swirl(c, c2).slice(0, 4), s * 0.42, 0.02, -0.08, 0.5, 0, 0, -s * 1.15))],
-  // A swirl that kept going, down one shoulder.
-  drip: (c, c2) => [...HAIR.swirl(c, c2), ...times(8, i => ball(0.15 - i * 0.011, i % 2 ? c2 : c, { p: [0.36 + Math.sin(i * 0.8) * 0.06, 0.12 - i * 0.12, -0.16] }))],
+  // Two thick twists of taffy, hanging like the ears of a very relaxed rabbit.
+  taffy: (c, c2) => [skull(c), ...both(s => times(9, i => { const k = i / 8, a = -0.5 + k * 2.3; return ball(0.115 + Math.sin(k * Math.PI) * 0.035, i % 2 ? c2 : c, { s: [1, 0.85, 1], r: [0, 0, s * (0.5 - k)], p: [s * (0.17 + Math.sin(a) * 0.33 + 0.12), 0.32 + Math.cos(a) * 0.17 - k * 0.42, -0.1] }); }))],
+  // A licorice wheel over each ear, and one loose end.
+  wheels: (c, c2) => [skull(c), ...both(s => place([cyl(0.2, 0.2, 0.06, c, { r: UP }, 28), ...[0.19, 0.12, 0.05].map((r, i) => part(new THREE.TorusGeometry(r, 0.034, 8, 28), i % 2 ? c : c2, { p: [0, 0, 0.035] }))], s * 0.4, 0.12, 0.06, 1, s * 0.75)), curve([[0, 0.44, -0.05], [0.05, 0.62, -0.08], [0.2, 0.66, -0.06], [0.24, 0.55, -0.02]], 0.035, c2)],
+  // Sugar-star bumps, all over.
+  studs: (c, c2) => [skull(c), ...spots(c, c2)],
+  // One neat block of bean jelly, sliced at the corner.
+  slab: (c, c2) => [skull(c), box(0.62, 0.24, 0.5, c2, { p: [0, 0.44, -0.05], r: [0.05, 0, 0.06] }), box(0.63, 0.05, 0.51, c, { p: [-0.004, 0.52, -0.045], r: [0.05, 0, 0.06] }), ...both(s => ball(0.05, '#fff0d0', { s: [1, 0.6, 1], p: [s * 0.15, 0.575, 0.03] }))],
+  // Blown to its limit. It has never popped, and everyone is tense about it.
+  bubble: (c, c2) => [skull(c), cyl(0.1, 0.16, 0.12, c2, { p: [0, 0.42, -0.05] }), { ...ball(0.3, c2, { p: [0, 0.72, -0.05] }), m: 'clear' }, ball(0.1, WHITE, { s: [1, 0.7, 0.4], p: [-0.12, 0.84, 0.18] })],
+  // Two glass marbles for buns, and a bottle cap.
+  marbles: (c, c2) => [skull(c), ...both(s => [ball(0.17, '#5fb0f0', { p: [s * 0.36, 0.34, -0.06] }), glow(mark(0.05, WHITE, [s * 0.36 - 0.05, 0.41, 0.09], [1, 0.7, 0.4])), ring(0.13, 0.03, c2, { r: [Math.PI / 2, s * 0.8, 0], p: [s * 0.28, 0.25, -0.06] })]), cyl(0.15, 0.17, 0.09, c2, { p: [0, 0.46, -0.06] }), ...times(8, i => ball(0.03, c2, { p: [Math.cos(i * TAU / 8) * 0.165, 0.425, -0.06 + Math.sin(i * TAU / 8) * 0.165] }))],
+  // A candy apple: a glossy shell with drips, a stick, and a braid.
+  apple: (c, c2) => [part(new THREE.SphereGeometry(0.43, 28, 14, 0, TAU, 0, Math.PI * 0.42), c, { s: [1, 0.97, 0.98], p: [0, 0.03, -0.02] }), ...times(9, i => { const a = Math.PI * (0.08 + i * 0.105), h = 0.07 + (i * 5 % 4) * 0.032; return pill(0.05, h, c, { p: [Math.cos(a) * 0.395, 0.15 - h / 2, Math.sin(a) * 0.385 - 0.02] }); }), rod([0, 0.4, -0.05], [0.05, 0.82, -0.08], 0.032, '#e8c890'), mark(0.05, WHITE, [-0.19, 0.34, 0.2], [1.3, 0.8, 0.4]), ...times(8, i => ball(0.13 - i * 0.009, i % 2 ? c2 : c, { p: [0.36 + Math.sin(i * 0.8) * 0.06, 0.08 - i * 0.115, -0.2] }))],
+  // Sensible, pinned, and able to survive a planet exploding.
+  bun: c => [skull(c), ball(0.2, c, { p: [0, 0.5, -0.12] }), ring(0.13, 0.03, RED, { r: [Math.PI / 2 - 0.2, 0, 0], p: [0, 0.4, -0.1] }), rod([-0.24, 0.6, -0.1], [0.26, 0.44, -0.08], 0.016, GOLD)],
 });
 const HORNS = {
   none: () => [],
