@@ -73,7 +73,7 @@ async function start() {
   function startRound(d) { const b = bays.find(q => q.def.id === d.machine); use(b); saveLayout(); round = new Round(d); park(); cw.loadLayout(roundLayout(def, d)); for (let i = 0; i < 60; i++) cw.step(); }
   function endRound() { if (!round) return; round = null; park(); cw.loadLayout(store.s.claw.layouts[def.id]); landed(runOn(60)); sweepLost(); while (cw.prizes.length < def.stock) spawn(); runOn(200); saveLayout(); }
   // Prizes that were still falling when the game closed. They are paid out here, and home mentions them.
-  const late = [], landed = ids => { for (const id of ids) { store.collect(id); store.update(s => { s.tickets += RARITY[ITEMS.get(id).rarity].tickets; s.stats.wins++; }); late.push(ITEMS.get(id).name); } };
+  const late = [], landed = ids => { if (store.s.zen) return; for (const id of ids) { store.win(id, RARITY[ITEMS.get(id).rarity].tickets); store.update(s => { s.stats.wins++; }); late.push(ITEMS.get(id).name); } };
   for (const b of [...bays].reverse()) {
     use(b); const saved = store.s.claw.stocked === STOCKED ? store.s.claw.layouts[def.id] : null;
     if (saved?.length) { cw.loadLayout(saved); landed(runOn(120)); sweepLost(); while (cw.prizes.length < def.stock) { spawn(); runOn(60); } } else restack();
@@ -97,10 +97,11 @@ async function start() {
   const spotButton = id => { const m = [...MACHINES, ...STATIONS, PULLTAB, PINBALL, ALLEY].find(q => q.id === id), b = document.createElement('button'), t = document.createElement('b'), u = document.createElement('span'); b.className = 'big'; b.dataset.go = id; b.style.setProperty('--a', m.card[0]); b.style.setProperty('--b2', m.card[1]); t.textContent = m.short; u.dataset.cost = m.cost; b.append(t, u); return b; };
   $('spots').replaceChildren(...GROUPS.map(g => { const box = document.createElement('div'), h = document.createElement('h2'), how = document.createElement('span'), row = document.createElement('div'); box.className = g.ids.length > 1 ? 'group' : 'group solo'; box.setAttribute('role', 'group'); box.setAttribute('aria-labelledby', h.id = `grp-${g.id}`); box.style.setProperty('--n', g.ids.length); how.textContent = g.how; h.append(g.name, ' ', how); row.append(...g.ids.map(spotButton)); box.append(h, row); return box; }));
 
-  // Zen Mode: free plays, no clocks, no tilt, evening light, and soft music. The collection is the same one.
+  // Zen Mode: free plays, no clocks, no tilt, evening light, and soft music. What you win is only for looking at.
+  const ZEN = 'Zen play. Just for fun.';
   const fee = n => store.s.zen ? 'Free' : `${n} ticket${n > 1 ? 's' : ''}`;
   const setMood = () => { const z = store.s.zen; root.classList.toggle('zen', z); view.evening = z ? 1 : 0; for (const b of bays) { b.cw.nudge.calm = z; if (z) { b.cw.nudge.heat = 0; b.cw.nudge.locked = false; } } $('homeZen').setAttribute('aria-pressed', z); $('homeZen').textContent = z ? 'Zen: on' : 'Zen'; document.querySelector('[data-go=challenges]').hidden = z; for (const u of document.querySelectorAll('#spots [data-cost]')) u.textContent = fee(+u.dataset.cost); };
-  const toggleZen = () => { store.setZen(!store.s.zen); if (!store.s.zen && pinRules.calm) { pinRules.over = true; pinWorld.balls.length = 0; } setMood(); toast(store.s.zen ? 'Zen Mode. Every play is free, and nothing is on a clock.' : 'Back to the regular arcade. Plays cost tickets again.', 3200); };
+  const toggleZen = () => { store.setZen(!store.s.zen); if (!store.s.zen && pinRules.calm) { pinRules.over = true; pinWorld.balls.length = 0; } setMood(); toast(store.s.zen ? 'Zen Mode. Plays are free. Nothing is kept.' : 'Back to the regular arcade.', 3200); };
   $('homeZen').onclick = () => { audio.chime(1); toggleZen(); };
 
   // A model under construction, one loose part of it, and the place where every finished one goes.
@@ -124,15 +125,22 @@ async function start() {
   // ---- Modes ----
   const home = { name: 'home', id: 'home', menu: true, world: true, focus: 'claw',
     enter() {
-      this.frame(); this.litter(); const news = [], day = store.daily(), marks = store.payMarks(), n = store.s.zen ? this.told ?? 0 : challenges.waiting.length; if (late.length) news.push(`Landed while you were out: ${late.splice(0).join(', ')}. It is in your collection.`);
-      if (marks.length === 1) news.push(`${marks[0].name}: ${marks[0].label} found. +${marks[0].tickets} tickets.`); else if (marks.length) news.push(`${marks.length} collection goals reached. +${marks.reduce((a, m) => a + m.tickets, 0)} tickets.`);
-      if (day) news.push(`Good to see you. Here are ${day} tickets for today.`); if (n > (this.told ?? 0)) news.push(n > 1 ? `${n} challenges are done. Your tickets are waiting in Challenges.` : `Challenge done: ${challenges.waiting[0].name}. Your tickets are waiting in Challenges.`);
-      this.told = n; if (news.length) { toast(news.slice(0, 3).join(' '), 2200 + news.length * 1500); if (day || marks.length) audio.coin(); }
+      this.tap = null; this.frame(); this.litter(); const news = [], day = store.daily(), marks = store.payMarks(), n = store.s.zen ? this.told ?? 0 : challenges.waiting.length; if (late.length) news.push(`Landed late: ${late.splice(0).join(', ')}`);
+      if (marks.length === 1) news.push(`${marks[0].label} of ${marks[0].name}: +${marks[0].tickets}`); else if (marks.length) news.push(`${marks.length} collection goals: +${marks.reduce((a, m) => a + m.tickets, 0)}`);
+      if (day) news.push(`Daily tickets: +${day}`);
+      // A finished challenge shows on the Challenges button, so it needs no words here.
+      this.told = n; if (news.length) { toast(news.slice(0, 2).join('\n'), 1800 + news.length * 600); if (day || marks.length) audio.coin(); }
     },
     // Dropped tickets: tap a strip, or press the button for all of them.
     litter() { const n = store.s.floor.length; floor.show(store.s.floor); $('homeFloor').hidden = !n; $('homeFloor').textContent = `Pick up ${n * BONUS.floor.tickets}`; },
     pick(i) { const n = store.pickUp(i); if (!n) return; audio.coin(); input.rumble(30, 0.4); this.litter(); toast(`+${n} tickets. Finders keepers.`, 1800); },
-    down(e) { let best = -1, d = 46; store.s.floor.forEach((_, i) => { const [x, y] = view.project(floor.strips[i].position), q = Math.hypot(x - e.clientX, y - e.clientY); if (q < d) { d = q; best = i; } }); if (best >= 0) this.pick(best); }, frame() { const at = SPOTS[document.activeElement?.dataset?.go]; const n = $('spots'), room = n.scrollWidth - n.clientWidth, lean = at != null ? at / MID - 1 : room > 4 ? n.scrollLeft / room * 2 - 1 : 0; const drop = innerHeight < 480 ? 0.6 : 0; view.aim(V(MID + lean * (REACH + 0.6), 7.2 - drop, 31), V(MID + lean * REACH, 5.7 - drop, 0), { width: innerWidth < innerHeight ? 41 : 37 }); view.lightOn(MID, 0, true); },
+    // Tap a strip to pick it up, or tap a machine to play it.
+    down(e) { this.tap = null; let best = -1, d = 30; if (floor.root.visible) store.s.floor.forEach((_, i) => { const [x, y] = view.project(floor.strips[i].position), q = Math.hypot(x - e.clientX, y - e.clientY); if (q < d) { d = q; best = i; } }); if (best >= 0) this.pick(best); else this.tap = [e.clientX, e.clientY]; },
+    move(e) { if (this.tap && Math.hypot(e.clientX - this.tap[0], e.clientY - this.tap[1]) > 12) this.tap = null; },
+    up(e) { const t = this.tap; this.tap = null; if (!t || e.type === 'pointercancel') return; const id = this.at(...t); if (id) document.querySelector(`#spots [data-go="${id}"]`)?.click(); },
+    // The machine at a point on the screen.
+    at(x, y) { return ARCADE.find(id => { const big = bays.some(b => b.def.id === id), w = big ? 3.4 : 1.9, [x0, y0] = view.project(V(SPOTS[id] - w, big ? 10.4 : 7.6, 1.5)), [x1, y1] = view.project(V(SPOTS[id] + w, 0, 1.5)); return x > x0 && x < x1 && y > y0 && y < y1; }); },
+    frame() { const at = SPOTS[document.activeElement?.dataset?.go]; const n = $('spots'), room = n.scrollWidth - n.clientWidth, lean = at != null ? at / MID - 1 : room > 4 ? n.scrollLeft / room * 2 - 1 : 0; const drop = innerHeight < 480 ? 0.6 : 0; view.aim(V(MID + lean * (REACH + 0.6), 7.2 - drop, 31), V(MID + lean * REACH, 5.7 - drop, 0), { width: innerWidth < innerHeight ? 41 : 37 }); view.lightOn(MID, 0, true); },
     // The ticket art needs small pictures of prizes. Make one now and then while nothing else is going on.
     warm: [...new Set(PULLTAB.designs.flatMap(d => d.symbols))], idle: 0,
     update() { this.frame(); if (this.warm.length && ++this.idle > 90 && this.idle % 12 === 0) view.icon(ITEMS.get(this.warm.pop())); for (const q of stalls) q.disp.update(1 / 60); }, action(a) { if (a === 'menu') go('settings'); else if (a === 'y' && store.s.floor.length) this.pick(); } };
@@ -153,12 +161,12 @@ async function start() {
     side(a) { const [x, y] = PUSHES[a], c = Math.cos(this.yaw), s = Math.sin(this.yaw), X = x * c + y * s, Z = -x * s + y * c; return Math.abs(X) > Math.abs(Z) ? { x: Math.sign(X), z: 0 } : { x: 0, z: Math.sign(Z) }; },
     meter() { const n = cw.nudge, h = Math.round(n.heat); if (h === this.heat && n.locked === this.wasLocked) return; this.heat = h; this.wasLocked = n.locked; const t = $('tilt'); t.hidden = !h; t.classList.toggle('off', n.locked); $('push').classList.toggle('off', n.locked); t.firstElementChild.textContent = n.locked ? 'TILT' : 'Tilt'; t.querySelector('i').style.transform = `scaleX(${h / 100})`; },
     action(a) {
-      if (PUSHES[a]) { cw.nudge.push(this.side(a)); return; }
+      if (PUSHES[a]) { if (!ctl.busy) bay.free = store.s.zen; cw.nudge.push(this.side(a)); return; }
       if (cw.falling && !ctl.busy && a !== 'y') { toast('Something is still falling. One second.', 1200); return; }
       if (a === 'confirm') {
         if (ctl.state === 'lower') { ctl.grab(); audio.press(); return; } if (ctl.busy) return;
         if (ctl.overChute) { toast('That is the chute. Move over a prize first.'); return; }
-        this.gift(); if (!store.spend(def.cost)) return; store.update(s => { s.claw.inPlay = s.zen ? 0 : def.cost; s.stats.plays++; }); store.played(def.id); round?.play(); if (round) this.bar(); this.result = []; pressed($('dropBtn')); audio.press(); ctl.lower();
+        this.gift(); if (!store.spend(def.cost)) return; bay.free = store.s.zen; store.update(s => { s.claw.inPlay = s.zen ? 0 : def.cost; s.stats.plays++; }); store.played(def.id); round?.play(); if (round) this.bar(); this.result = []; pressed($('dropBtn')); audio.press(); ctl.lower();
       } else if (a === 'y') this.goal = this.goal ? 0 : 1.25; else if (ctl.busy) { if (a === 'back' || a === 'x' || a === 'menu') toast('The claw is working. One second.', 1200); }
       else if (round && a === 'back') { const id = round.def.id, queue = this.prizes ?? []; this.prizes = []; this.settle = 0; endRound(); if (queue.length) go('reveal', { queue, back: 'challenges', arg: { id } }); else go('challenges', { id }); }
       else if (round && a === 'x') { const d = round.def; this.settle = 0; startRound(d); this.bar(); toast('Fresh start. The prizes are back in place.', 1800); }
@@ -170,8 +178,8 @@ async function start() {
       if (!won.length) { toast(pick(MISS)); audio.miss(); this.settle = 2; return; }
       this.settle = 0; won.push(...runOn(200)); const queue = won.map(id => this.keep(id)); saveLayout(); go('reveal', { queue, back: 'claw' });
     },
-    // Every prize is yours, in a round or not.
-    keep(id) { const isNew = store.collect(id), t = RARITY[ITEMS.get(id).rarity].tickets; store.update(s => { s.tickets += t; s.stats.wins++; }); return { item: ITEMS.get(id), isNew, gain: `+${t} tickets` }; },
+    // Every prize is yours, in a round or not. Only a Zen play keeps nothing.
+    keep(id) { const { isNew, tickets, free } = store.win(id, RARITY[ITEMS.get(id).rarity].tickets, bay.free); if (!free) store.update(s => { s.stats.wins++; }); return { item: ITEMS.get(id), isNew, free, gain: free ? ZEN : `+${tickets} tickets` }; },
     // In a round the prizes wait until the end, so nothing stops the clock or the player.
     roundPlay(won, lost) {
       for (const id of lost) cw.addPrize(id, ...cw.dropSpot(Math.random)); let hit = 0; for (const id of won) { (this.prizes ??= []).push(this.keep(id)); if (round.win(id)) hit++; } this.bar(); if (round.state !== 'on') { this.roundOver(); return; }
@@ -205,10 +213,10 @@ async function start() {
       if (a === 'y') { this.side?.open(); return; }
       if (a === 'confirm') { const p = this.phase; if (p === 'pay') this.pay(); else if (p === 'open') this.open(); } else if (a === 'back') go('home'); else if (a === 'x') go('collection', { tab: station.id }); else if (a === 'menu') go('settings');
     },
-    pay() { if (!store.spend(station.cost)) { toast(`You need ${station.cost} tickets. The claw machines pay for every win, and extras sell.`, 3400); audio.miss(); return; } store.update(s => { s.gasha[station.id].credit = true; }); store.played(station.id); disp.unlocked = true; this.hold = true; audio.coin(); this.hints(); },
+    pay() { if (!store.spend(station.cost)) { toast(`You need ${station.cost} tickets. The claw machines pay for every win, and extras sell.`, 3400); audio.miss(); return; } store.update(s => { s.gasha[station.id].credit = true; s.gasha[station.id].free = s.zen; }); store.played(station.id); disp.unlocked = true; this.hold = true; audio.coin(); this.hints(); },
     turn(rad) { const n = Math.floor(disp.angle / 0.35); const done = disp.turn(rad); if (Math.floor(disp.angle / 0.35) !== n) { audio.ratchet(); input.rumble(12, 0.25); }
-      if (done) { const item = draw(station), part = drawPart(station, store.needed(station)); store.update(s => { s.gasha[station.id].credit = false; s.gasha[station.id].capsule = { id: item.id, color: disp.out.color, part }; s.stats.capsules++; }); audio.clunk(1); input.rumble(80, 0.7); this.hints(); } },
-    open() { const c = held().capsule; disp.take(); go('reveal', { capsule: { item: ITEMS.get(c.id), color: c.color, part: c.part }, back: 'gasha' }); },
+      if (done) { const item = draw(station), part = held().free ? null : drawPart(station, store.needed(station)); store.update(s => { s.gasha[station.id].credit = false; s.gasha[station.id].capsule = { id: item.id, color: disp.out.color, part }; s.stats.capsules++; }); audio.clunk(1); input.rumble(80, 0.7); this.hints(); } },
+    open() { const c = held().capsule; disp.take(); go('reveal', { capsule: { item: ITEMS.get(c.id), color: c.color, part: c.part, free: !!held().free }, back: 'gasha' }); },
     update(dt) {
       if (this.phase === 'crank') { const down = input.held('confirm'); if (!down && !this.auto) this.hold = false; if ((down && !this.hold) || this.auto) this.turn(dt * 4.6);
         const s = input.stick; if (Math.hypot(s.x, s.y) > 0.6) { const a = Math.atan2(s.y, s.x); if (this.sa != null) { const d = Math.atan2(Math.sin(a - this.sa), Math.cos(a - this.sa)); if (d > 0) this.turn(d); } this.sa = a; } else this.sa = null; }
@@ -226,13 +234,13 @@ async function start() {
     slot() { stage.layout($('reveal').querySelector('.slot').getBoundingClientRect(), innerWidth, innerHeight); },
     hints() { const t = input.device === 'touch', k = keyName.confirm[input.device === 'pad' ? 0 : 1]; $('rvHint').textContent = !this.cap && this.cur?.stomp ? (t ? `Tap it ${this.cur.gag ? 'for a reaction' : 'to stomp'}. Drag to turn it.` : `Click it, or press ${keyName.y[input.device === 'pad' ? 0 : 1]}, ${this.cur.gag ? 'for a reaction' : 'to stomp'}.`) : this.cap ? (t ? 'Drag across the capsule to twist it.' : `Hold ${k}, or drag, to twist it.`) : !this.cur?.squish ? (t ? 'Drag to turn it.' : 'Drag, or use the right stick or Q and E, to turn it.') : (t ? 'Press it. Go on.' : `Click it, or hold ${keyName.y[input.device === 'pad' ? 0 : 1]}, to squish.`); },
     next() { const q = this.queue.shift(); stage.show(q.item); this.present(q); },
-    present({ item, isNew, gain, tag, sound }) {
+    present({ item, isNew, gain, tag, sound, free }) {
       this.cur = item; setTag($('rvTag'), item); if (isNew) $('rvTag').textContent += ', new'; if (tag) $('rvTag').textContent = tag; $('rvName').textContent = item.name; $('rvText').textContent = item.text; $('rvGain').textContent = gain ?? ''; if (sound) audio[sound](); else if (item.quiet) audio.bell(); else audio.win(RARITY_ORDER.indexOf(item.rarity) > 1); input.rumble(150, 0.6);
-      const b = []; if (this.back === 'gasha' && this.queue.length) b.push(btn('There is more in here', () => this.next(), 'go')); else if (this.back === 'gasha') b.push(btn('Another capsule', () => { go('gasha'); if (gasha.phase === 'pay') gasha.pay(); }), btn('Done', () => go('gasha'), 'go')); else b.push(btn(this.queue.length ? 'Next prize' : pick(['Keep it', 'Obviously mine', 'Onward']), () => this.queue.length ? this.next() : go(this.back, this.arg), 'go'));
-      const price = this.back === 'gasha' && !isNew && !tag ? store.sellPrice(item.id) : 0; if (price) b.unshift(btn(`Sell for ${price}`, () => { store.sellDuplicate(item.id); audio.coin(); $('rvGain').textContent = `Sold. +${price} tickets`; $('rvBtns').firstElementChild.remove(); if (input.device !== 'touch') $('rvBtns').lastElementChild.focus(); }));
+      const b = []; if (this.back === 'gasha' && this.queue.length) b.push(btn('There is more in here', () => this.next(), 'go')); else if (this.back === 'gasha') b.push(btn('Another capsule', () => { go('gasha'); if (gasha.phase === 'pay') gasha.pay(); }), btn('Done', () => go('gasha'), 'go')); else b.push(btn(this.queue.length ? 'Next prize' : free ? 'Put it back' : pick(['Keep it', 'Obviously mine', 'Onward']), () => this.queue.length ? this.next() : go(this.back, this.arg), 'go'));
+      const price = this.back === 'gasha' && !isNew && !tag && !free ? store.sellPrice(item.id) : 0; if (price) b.unshift(btn(`Sell for ${price}`, () => { store.sellDuplicate(item.id); audio.coin(); $('rvGain').textContent = `Sold. +${price} tickets`; $('rvBtns').firstElementChild.remove(); if (input.device !== 'touch') $('rvBtns').lastElementChild.focus(); }));
       $('rvBtns').replaceChildren(...b); this.menu = true; this.hints(); if (input.device !== 'touch') b.at(-1).focus();
     },
-    pop() { const { item, part } = this.cap; this.cap = null; const { isNew, tickets } = store.discover(item.id); store.update(s => { s.gasha[station.id].capsule = null; }); this.addPart(part); stage.pop(); audio.pop(); audio.boing(); this.present({ item, isNew, gain: isNew ? `+${tickets} tickets for a new find` : `You have ${store.count(item.id)}. Sell it here, or trade it for tokens in your collection.` }); },
+    pop() { const { item, part, free } = this.cap; this.cap = null; const { isNew, tickets } = store.discover(item.id, free); store.update(s => { s.gasha[station.id].capsule = null; }); this.addPart(part); stage.pop(); audio.pop(); audio.boing(); this.present({ item, isNew, free, gain: free ? ZEN : isNew ? `+${tickets} tickets for a new find` : `You have ${store.count(item.id)}. Sell it here, or trade it for tokens in your collection.` }); },
     // Everything is saved the moment the capsule opens. The queue only shows it.
     addPart(id) {
       const m = store.building(station), slot = station.build?.slots.find(q => q.id === id); if (!m || !slot || !store.needed(station).includes(id)) return; const n = station.build.slots.length, done = store.addPart(station, id), left = store.needed(station).length;
@@ -254,7 +262,7 @@ async function start() {
     },
     exit() { stage.clear(); },
     select(id, force) { if (id === this.sel && !force) return; this.sel = id; for (const c of $('racks').children) c.classList.toggle('sel', c.dataset.id === id); stage.show(ITEMS.get(id), { hop: true }); $('ptName').textContent = ITEMS.get(id).name; },
-    buy() { if (!store.spend(PULLTAB.cost)) { toast(`You need ${PULLTAB.cost} tickets. The claw machines pay for every win, and extras sell.`, 3400); audio.miss(); return; } store.update(s => { s.pull.ticket = printTicket(this.sel); }); store.played(PULLTAB.id); audio.coin(); go('tear'); },
+    buy() { if (!store.spend(PULLTAB.cost)) { toast(`You need ${PULLTAB.cost} tickets. The claw machines pay for every win, and extras sell.`, 3400); audio.miss(); return; } store.update(s => { s.pull.ticket = { ...printTicket(this.sel), free: s.zen }; }); store.played(PULLTAB.id); audio.coin(); go('tear'); },
     action(a) { if (a === 'back') go('home'); else if (a === 'x') go('collection', { tab: PULLTAB.id }); else if (a === 'menu') go('settings'); },
     update(dt) { stage.layout($('pull').querySelector('.slot').getBoundingClientRect(), innerWidth, innerHeight); stage.update(dt, time, turnAxis()); },
     down: e => grabItem(e), move: e => stage.move(e.clientX, e.clientY), up: () => dropItem(),
@@ -277,8 +285,8 @@ async function start() {
     // The win is saved right away. The screen catches up after a beat.
     finish() { this.done = store.finishTicket(); this.wait = 0.55; this.hints(); $('trBtns').replaceChildren(); },
     show() {
-      const { row, prize, id, isNew, extra, extraNew } = this.done, item = ITEMS.get(id), won = prize.id !== 'none', b = []; if (won) { this.live.win(row); audio.win(!prize.tickets || prize.tickets > 8); input.rumble(150, 0.6); } else audio.tap();
-      setTag($('trTag'), item); if (isNew) $('trTag').textContent += ', new'; $('trName').textContent = won ? (prize.tickets ? `You won ${prize.name}` : `You won a ${prize.name.toLowerCase()}`) : 'Not a winner'; $('trText').textContent = won ? pick(WIN) : pick(['Your pull-tab ticket has been reviewed by management.', 'A handsome ticket all the same.', 'The house thanks you for your interest in paper.']); $('trGain').textContent = `${item.name} is in your album.`;
+      const { row, prize, id, isNew, extra, extraNew, free } = this.done, item = ITEMS.get(id), won = prize.id !== 'none', b = []; if (won) { this.live.win(row); audio.win(!prize.tickets || prize.tickets > 8); input.rumble(150, 0.6); } else audio.tap();
+      setTag($('trTag'), item); if (isNew) $('trTag').textContent += ', new'; $('trName').textContent = won && free ? 'A winner' : won ? (prize.tickets ? `You won ${prize.name}` : `You won a ${prize.name.toLowerCase()}`) : 'Not a winner'; $('trText').textContent = won ? pick(WIN) : pick(['Your pull-tab ticket has been reviewed by management.', 'A handsome ticket all the same.', 'The house thanks you for your interest in paper.']); $('trGain').textContent = free ? ZEN : `${item.name} is in your album.`;
       if (extra) b.push(btn('See your prize', () => go('reveal', { queue: [{ item: ITEMS.get(extra), isNew: extraNew }], back: 'pull' }), 'go')); else b.push(btn('Another one', () => { pull.sel = this.t.design; go('pull'); pull.buy(); }), btn('Done', () => go('pull'), 'go')); $('trBtns').replaceChildren(...b); this.menu = true; if (input.device !== 'touch') b.at(-1).focus();
     },
     action(a) { if (a === 'back' || a === 'menu') { if (this.done) go('pull'); else { go('home'); toast('Your ticket will wait for you.', 2200); } } else if (!this.done && (a === 'up' || a === 'down')) { const k = a === 'up' ? 2 : 1, n = [k, k * 2 % 3].map(q => (this.i + q) % 3).find(q => !this.t.open[q]); if (n != null) { this.pick(n); audio.ui(); } } },
@@ -343,7 +351,7 @@ async function start() {
   };
 
   let armed = 0; const settings = { name: 'settings', id: 'settings', menu: true, world: true, enter(_, from) { this.back = from; armed = 0; this.paint(); },
-    paint() { const s = store.s.settings; $('sZen').textContent = `Zen Mode: ${store.s.zen ? 'on' : 'off'}`; $('sMusic').textContent = `Zen music: ${s.music ? 'on' : 'off'}`; $('vol').value = Math.round(s.volume * 100); $('volOut').textContent = s.volume ? Math.round(s.volume * 100) + '%' : 'Off'; $('sRumble').textContent = `Vibration: ${s.rumble ? 'on' : 'off'}`; $('sQuality').textContent = `Graphics: ${{ auto: 'auto', high: 'full', low: 'light' }[s.quality] ?? 'auto'}`; $('sErase').textContent = armed ? 'Press again to erase' : 'Erase save'; $('sFull').disabled = !document.fullscreenEnabled; $('saveNote').textContent = store.persistent ? 'Your game saves on this device as you play.' : 'This browser is blocking saves. Progress will be lost when you close the game.'; },
+    paint() { const s = store.s.settings; $('sZen').disabled = !!round; $('sZen').textContent = `Zen Mode: ${store.s.zen ? 'on' : 'off'}`; $('sMusic').textContent = `Zen music: ${s.music ? 'on' : 'off'}`; $('vol').value = Math.round(s.volume * 100); $('volOut').textContent = s.volume ? Math.round(s.volume * 100) + '%' : 'Off'; $('sRumble').textContent = `Vibration: ${s.rumble ? 'on' : 'off'}`; $('sQuality').textContent = `Graphics: ${{ auto: 'auto', high: 'full', low: 'light' }[s.quality] ?? 'auto'}`; $('sErase').textContent = armed ? 'Press again to erase' : 'Erase save'; $('sFull').disabled = !document.fullscreenEnabled; $('saveNote').textContent = store.persistent ? 'Your game saves on this device as you play.' : 'This browser is blocking saves. Progress will be lost when you close the game.'; },
     action(a) { if (a === 'back' || a === 'menu') go(this.back ?? 'home'); }, update() {} };
   $('vol').oninput = e => { store.update(s => { s.settings.volume = e.target.value / 100; }); audio.setVolume(store.s.settings.volume); audio.tap(); settings.paint(); };
   $('sZen').onclick = () => { audio.chime(1); toggleZen(); settings.paint(); };
@@ -403,7 +411,7 @@ async function start() {
   const cull = dt => { if (inRoom()) { museum.root.visible = true; for (const q of [...bays, ...stalls, counter, pin, lane]) q.view.root.visible = false; return; } museum.root.visible = false; if (mode.world && Math.abs(view.cam.position.x - view.pos.x) > 100) { view.cam.position.copy(view.pos); view.at.copy(view.look); } const spot = spotNow(); near = spot ? near + dt : 0; for (const q of [...bays, ...stalls, counter, pin, lane]) q.view.root.visible = !spot || q === spot || (!(mode === claw && claw.alone) && mode !== pinball && mode !== alley && (near < 0.7 || Math.abs(q.x - spot.x) < 8)); };
   const frame = dt => {
     time += dt; view.fade(dt); audio.music(store.s.zen && S().music && mode !== alley); input.poll(time * 1000); mode.update(dt, time);
-    if (mode.world) { for (const b of bays) { const on = mode === claw && b === bay; b.view.sync(time, { aiming: on && ['aim', 'lower'].includes(ctl.state), axes: on ? input.axes : { x: 0, y: 0 } }); b.view.chase(time, b.ctl.busy); } for (const q of stalls) q.view.sync(time); floor.sync(time); if (mode !== pinball && pin.view.root.visible) pin.view.sync(time, dt); if (mode !== alley && lane.view.root.visible) lane.view.sync(time, dt); }
+    if (mode.world) { for (const b of bays) { const on = mode === claw && b === bay; b.view.sync(time, { aiming: on && ['aim', 'lower'].includes(ctl.state), axes: on ? input.axes : { x: 0, y: 0 } }); b.view.chase(time, b.ctl.busy); } for (const q of stalls) q.view.sync(time); /* The strips stay off a short screen, where they would stand in front of the machines. The button still works. */ floor.root.visible = mode === home && innerHeight > 480; floor.sync(time); if (mode !== pinball && pin.view.root.visible) pin.view.sync(time, dt); if (mode !== alley && lane.view.root.visible) lane.view.sync(time, dt); }
     cull(dt); { const s = spotNow(); view.lampsAt(inRoom() ? [museum] : s ? [s.view] : bays.map(b => b.view)); } view.shadows(mode !== claw && mode !== gasha && mode !== pinball && mode !== alley, dt); view.render(dt, { world: !!mode.world, stage: !!mode.stage });
   };
   go('home'); view.cam.position.copy(view.pos); view.at.copy(view.look);

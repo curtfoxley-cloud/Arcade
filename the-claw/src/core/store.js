@@ -83,8 +83,10 @@ export class Store {
   // Printed pull-tab tickets stay in the album. Everything else has a buyer.
   sellPrice(id) { return this.count(id) > 1 && ITEMS.get(id).source !== PULLTAB.id ? RARITY[ITEMS.get(id).rarity].sell : 0; }
   sellDuplicate(id) { const n = this.sellPrice(id); if (!n) return 0; this.s.items[id]--; this.s.tickets += n; this.s.room = cleanRoom(this.s.room, this.s.items); this.s.army = cleanArmy(this.s.army, this.s.items); this.save(); return n; }
+  // Something won in play. A `free` play, made in Zen Mode, keeps nothing and pays nothing.
+  win(id, tickets = 0, free = false) { if (free) return { isNew: false, tickets: 0, free }; this.s.tickets += tickets; return { isNew: this.collect(id), tickets, free }; }
   // A capsule item. A new one pays.
-  discover(id) { const isNew = !this.count(id), n = isNew ? RARITY[ITEMS.get(id).rarity].find : 0; this.s.tickets += n; this.collect(id); return { isNew, tickets: n }; }
+  discover(id, free = false) { if (free) return this.win(id, 0, true); const isNew = !this.count(id), n = isNew ? RARITY[ITEMS.get(id).rarity].find : 0; this.s.tickets += n; this.collect(id); return { isNew, tickets: n }; }
   // The first visit of a day. The clock can jump, so any other day counts.
   daily(day = today()) { if (this.s.day === day) return 0; this.s.day = day; this.s.tickets += BONUS.daily; this.save(); return BONUS.daily; }
   // Pays every collection mark that is reached and not paid yet.
@@ -93,14 +95,14 @@ export class Store {
     if (out.length) this.save(); return out;
   }
   // Counts a paid play, and drops tickets on the carpet every few plays.
-  played(machine) { const f = BONUS.floor; if (++this.s.sincedrop >= f.every) { this.s.sincedrop = 0; if (this.s.floor.length < f.max) this.s.floor.push(machine); } this.save(); }
+  played(machine) { const f = BONUS.floor; if (!this.s.zen && ++this.s.sincedrop >= f.every) { this.s.sincedrop = 0; if (this.s.floor.length < f.max) this.s.floor.push(machine); } this.save(); }
   // Picks up one strip, or all of them.
   pickUp(i) { const n = (i == null ? this.s.floor.splice(0) : this.s.floor.splice(i, 1)).length * BONUS.floor.tickets; this.s.tickets += n; this.save(); return n; }
   redeemPrice(id) { const i = ITEMS.get(id); return i.source === 'claw' || i.source === 'challenge' || i.built ? null : RARITY[i.rarity].redeem; }
   redeem(id) { const p = this.redeemPrice(id); if (p == null || this.count(id) || this.s.tokens < p) return false; this.s.tokens -= p; this.collect(id); return true; }
   // Every tab is open: the ticket goes in the album, and a win pays.
   finishTicket(rand = Math.random) {
-    const t = this.s.pull.ticket; if (!t || !t.open.every(Boolean)) return null; const { row, prize } = readTicket(t), id = ticketId(t.design, t.finish); this.s.pull.ticket = null; this.s.tickets += prize.tickets ?? 0; this.s.opened = [...this.s.opened, t.design].slice(-10);
+    const t = this.s.pull.ticket; if (!t || !t.open.every(Boolean)) return null; const { row, prize } = readTicket(t), id = ticketId(t.design, t.finish); this.s.pull.ticket = null; if (t.free) { this.save(); return { row, prize, id, isNew: false, extra: null, extraNew: false, free: true }; } this.s.tickets += prize.tickets ?? 0; this.s.opened = [...this.s.opened, t.design].slice(-10);
     const list = { special: PULLTAB.trinkets, commemorative: PULLTAB.rare }[prize.id], extra = list ? award(list, i => this.count(i), rand).id : null, isNew = this.collect(id); return { row, prize, id, isNew, extra, extraNew: extra ? this.collect(extra) : false };
   }
   // Three frames. A fourth favorite replaces the oldest.

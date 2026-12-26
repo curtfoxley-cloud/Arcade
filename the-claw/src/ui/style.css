@@ -156,3 +156,8 @@ input[type=range]{accent-color:var(--must);height:36px;width:100%;margin:0;touch
 @media(max-aspect-ratio:1/1){#home nav{flex-flow:row wrap;align-content:start;max-height:calc(100% - var(--t) - var(--b) - 176px);overflow:hidden auto;touch-action:pan-y}#home nav button{touch-action:pan-y}.group{flex:0 0 100%}.group.solo{flex-basis:calc(50% - 4px)}.solo>div{grid-template-columns:1fr!important}.solo h2 span{display:none}}
 @media(max-aspect-ratio:1/1){#home nav{max-height:calc(100% - var(--topend,230px) - var(--b) - 6px)}}
 #turnBtn{display:none}@media(max-aspect-ratio:1/1){.dev-touch #turnBtn:not([hidden]){display:block}}
+/* Pop-ups are small, and sit in the corner under the ticket count, off the machines. */
+#toast{white-space:pre-line;pointer-events:none}
+@media(min-aspect-ratio:1/1){#toast,#claw.round~#toast,#claw.round.on~#toast{left:auto;right:var(--r);top:calc(var(--t) + 58px);max-width:min(300px,28vw);padding:7px 13px;border-radius:10px;font-size:15.5px;line-height:1.3;text-align:left;transform:translateX(calc(100% + 60px))}#toast.on,#claw.round~#toast.on,#claw.round.on~#toast.on{transform:none}}
+@media(min-aspect-ratio:1/1) and (max-height:480px){#toast,#claw.round~#toast,#claw.round.on~#toast{top:calc(var(--t) + 50px);max-width:min(230px,26vw);padding:5px 10px;border-radius:8px;font-size:13px}}
+@media(max-aspect-ratio:1/1){#toast{padding:7px 13px;font-size:14px;line-height:1.3;max-width:70vw}}
