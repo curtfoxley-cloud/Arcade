@@ -6,7 +6,8 @@ import { draw, drawPart } from '../src/gasha/draw.js'; import { Dispenser } from
 import { WarTable, ARMY, cleanArmy } from '../src/army/table.js'; import { FORMATIONS } from '../src/data/formations.js';
 import { nextPrize, most } from '../src/claw/stock.js';
 import { PinWorld } from '../src/pinball/world.js'; import { Rules } from '../src/pinball/rules.js';
-import { AlleyWorld } from '../src/alley/world.js'; import { AlleyRules } from '../src/alley/rules.js'; import { CUPS } from '../src/alley/lane.js'; import { ALLEY, alleyTickets } from '../src/data/alley.js';
+import { AlleyWorld } from '../src/alley/world.js'; import { AlleyRules } from '../src/alley/rules.js'; import { CUPS, path } from '../src/alley/lane.js';
+import { readSwipe, launch } from '../src/alley/swipe.js'; import { ALLEY, alleyTickets } from '../src/data/alley.js';
 import { cleanRoom } from '../src/room/shelves.js';
 await ready();
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), m }; };
@@ -276,6 +277,16 @@ test('alley: a person can reach every cup, both sides are equal, and no ball get
   const w = new AlleyWorld(), got = {}, ends = new Set([...CUPS.map(c => c.id), 'gutter', 'short']); let slow = 0, n = 0;
   for (const x of [-0.95, -0.9, -0.5, 0, 0.5, 0.9, 0.95]) for (const turn of [-0.4, 0, 0.4]) for (let i = 0; i <= 14; i++) { const e = w.outcome({ x, turn, power: i / 14 }); assert.ok(ends.has(e), e); got[e] = (got[e] ?? 0) + 1; n++; if (w.t > 7) slow++; }
   for (const c of CUPS) assert.ok(got[c.id] >= 3, `${c.id} came up ${got[c.id] ?? 0} times`); assert.ok(slow <= n * 0.01, `${slow} of ${n} balls took too long`); assert.ok(Math.max(got['100L'], got['100R']) <= Math.min(got['100L'], got['100R']) * 1.6 + 2, `${got['100L']} on the left and ${got['100R']} on the right`);
+});
+// Draws a swipe with a slant in degrees and a bow as a share of its length.
+const drawn = (deg, bow, L) => Array.from({ length: 12 }, (_, i) => { const k = i / 11, a = deg * Math.PI / 180, o = 4 * bow * L * k * (1 - k); return [400 + Math.sin(a) * k * L + Math.cos(a) * o, 380 - Math.cos(a) * k * L + Math.sin(a) * o]; });
+test('alley: a nearly straight swipe finds more than the 20, and power picks the ring', () => {
+  const w = new AlleyWorld(), n = {}; let all = 0; for (const deg of [-5, -3, 0, 3, 5]) for (const x of [-0.06, 0.06]) for (let i = 0; i < 20; i++) { const p = i / 19, e = w.outcome({ ...launch({ x, ...readSwipe(drawn(deg, 0.02, 60 + p * 180)) }), power: p, ahead: p * 1.1 }); n[e] = (n[e] ?? 0) + 1; all++; }
+  for (const id of ['30', '40', '50']) assert.ok(n[id] > all * 0.12, `${id}: ${n[id]} of ${all}`); assert.ok((n['20'] ?? 0) < all * 0.25, `20: ${n['20']} of ${all}`); assert.equal(w.outcome({ x: 0, turn: 0, power: 0.1 }), '30'); assert.equal(w.outcome({ x: 0, turn: 0, power: 0.5 }), '40'); assert.equal(w.outcome({ x: 0, turn: 0, power: 1 }), '50');
+});
+test('alley: a slanted swipe aims, a curved swipe spins, and the guide tells the truth', () => {
+  assert.deepEqual(readSwipe(drawn(0, 0, 200)), { turn: 0, spin: 0 }); assert.ok(readSwipe(drawn(20, 0, 200)).turn > 0.2); assert.equal(readSwipe(drawn(0, 0.03, 200)).spin, 0, 'a shaky thumb spun the ball'); const l = readSwipe(drawn(0, -0.14, 200)), r = readSwipe(drawn(0, 0.14, 200)); assert.ok(l.spin > 0.5 && Math.abs(l.spin + r.spin) < 1e-6, JSON.stringify([l, r]));
+  const w = new AlleyWorld(); for (const shot of [{ x: 0, turn: 0.4, spin: 0 }, { x: 0.2, turn: -0.4, spin: 0.8 }, { x: -0.3, turn: 0.3, spin: -1 }]) { const q = { ...shot, power: 0.5 }, to = path(q).at(-1); w.roll(q); let x = 0; while (w.ball && w.ball.translation().z > to.z) { x = w.ball.translation().x; w.step(); } assert.ok(Math.abs(x - to.x) < 0.09, `the guide said ${to.x} and the ball went to ${x}`); w.clear(); w.events = []; }
 });
 test('alley: the lit ring doubles, the last ball doubles again, and a full band pays once', () => {
   const r = new AlleyRules(), feats = () => r.notes.filter(n => n.type === 'feat').map(n => n.id); r.start(); assert.equal(ALLEY.lit.length, ALLEY.balls); for (const ring of ALLEY.band.map(b => b.ring)) assert.ok(ALLEY.lit.includes(ring), `${ring} is never lit, so its player could not be won`);

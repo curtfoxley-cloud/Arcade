@@ -2,13 +2,14 @@
 import { ALLEY as A } from '../data/alley.js';
 import { ITEMS } from '../data/catalog.js';
 import { REACH, START } from './lane.js';
+import { readSwipe, launch } from './swipe.js';
 const $ = id => document.getElementById(id), num = n => Math.round(n).toLocaleString('en-US'), clamp = (v, a = -1, b = 1) => Math.max(a, Math.min(b, v));
 // Seconds for the meter to fill, pixels before a drag counts as a roll, how fast the lane runs, and how far the ball follows your finger.
 const FILL = 1, SWIPE = 8, PACE = 1.45, LEAD = 1.1;
 
 export function alleyMode({ store, input, audio, view, spot, world, rules, go, btn, hint, toast }) {
   const pops = Array.from({ length: 5 }, () => { const e = document.createElement('i'); $('alPops').append(e); return { e, t: 0 }; }), players = A.band.map(b => { const e = document.createElement('span'); e.textContent = `${b.ring} ${b.plays}`; $('alBand').append(e); return e; });
-  const m = { name: 'alley', id: 'alley', world: true, phase: 'ready', aim: { x: 0, turn: 0 }, power: 0, charge: null, swipe: null, queued: null, wait: 0, close: 0, shown: 0, sayT: 0, won: [],
+  const m = { name: 'alley', id: 'alley', world: true, phase: 'ready', aim: { x: 0, turn: 0, spin: 0 }, power: 0, charge: null, swipe: null, queued: null, wait: 0, close: 0, shown: 0, sayT: 0, won: [],
     get menu() { return this.phase !== 'play'; }, get rolling() { return !!world.ball; }, get waiting() { return this.phase === 'play' && !rules.over && !world.ball && this.wait <= 0; },
     enter() { this.stop(); this.wait = 0.35; if (rules.over) { const g = store.s.alley.game; if (g) { rules.resume(g); this.phase = 'play'; } else if (this.phase !== 'over') this.phase = 'ready'; } else this.phase = 'play'; this.card(); this.hints(); this.paint(true); },
     exit() { this.stop(); world.clear(); world.events = []; audio.blues(false); this.keep(); if (this.phase === 'over') this.phase = 'ready'; },
@@ -22,15 +23,15 @@ export function alleyMode({ store, input, audio, view, spot, world, rules, go, b
       const n = A.gigs.filter(i => store.count(i.id)).length; $('alNote').textContent = over ? `${rules.free ? 'Zen game. Just for fun.' : `You earned ${rules.tickets()} tickets.`}${best > rules.score ? ` Your best is ${num(best)}.` : ''}` : `The lit ring pays double. The last ball doubles again. Each new ring brings in a player, and a full band pays ${A.full}. ${best ? `Best: ${num(best)}. ` : ''}Prizes: ${n} of ${A.gigs.length}.`;
       $('alBtns').replaceChildren(btn(`${over ? 'Play again' : 'Play'}, ${store.s.zen ? 'free' : `${A.cost} tickets`}`, () => this.play(), 'go'), btn('Prizes', () => go('collection', { tab: A.id }))); if (input.device !== 'touch') $('alBtns').firstElementChild.focus();
     },
-    play() { const g = store.topUp(A.cost); if (g) toast(`Someone left ${g} tickets in the ball return. They are yours now.`, 3400); if (!store.spend(A.cost)) return; store.played(A.id); audio.coin(); world.warm(); rules.start(store.s.zen); this.phase = 'play'; this.won = []; this.record = false; this.shown = 0; this.wait = 0.25; this.aim = { x: 0, turn: 0 }; this.stop(); this.mark = null; document.activeElement?.blur?.(); this.card(); this.keep(); this.hints(); this.paint(true); },
-    hints() { const e = $('alHint'); e.textContent = ''; if (this.phase !== 'play') return; if (input.device === 'touch') e.textContent = 'Slide to aim. Swipe up to roll. A longer swipe is a harder roll.'; else hint(e, [['aim', 'Move'], ['angle', 'Turn'], ['confirm', 'Hold, then let go to roll'], ['back', 'Leave']]); for (const k of [...e.querySelectorAll('kbd')].slice(1)) k.before(document.createElement('br')); },
+    play() { const g = store.topUp(A.cost); if (g) toast(`Someone left ${g} tickets in the ball return. They are yours now.`, 3400); if (!store.spend(A.cost)) return; store.played(A.id); audio.coin(); world.warm(); rules.start(store.s.zen); this.phase = 'play'; this.won = []; this.record = false; this.shown = 0; this.wait = 0.25; this.aim = { x: 0, turn: 0, spin: 0 }; this.stop(); this.mark = null; document.activeElement?.blur?.(); this.card(); this.keep(); this.hints(); this.paint(true); },
+    hints() { const e = $('alHint'); e.textContent = ''; if (this.phase !== 'play') return; if (input.device === 'touch') e.textContent = 'Swipe up to roll. Swipe at an angle to aim. Curve your swipe to spin the ball.'; else hint(e, [['aim', 'Move'], ['angle', 'Angle'], ['spin', 'Spin'], ['confirm', 'Hold, then let go to roll'], ['back', 'Leave']]); for (const k of [...e.querySelectorAll('kbd')].slice(1)) k.before(document.createElement('br')); },
     action(a) { if (a === 'back') { if (this.charge != null) { this.stop(); return; } go('home'); return; } if (a === 'menu') { go('settings'); return; } if (a !== 'confirm' || this.swipe || this.phase !== 'play') return; if (this.waiting) { this.charge = 0; this.tapped = 0.05; } else this.eager = true; },
-    roll() { const power = this.power; this.mark = power; this.stop(); this.flown = false; world.roll({ ...this.aim, power, ahead: this.ahead ?? 0 }); this.ahead = 0; audio.rolling(power); input.rumble(30, 0.3 + power * 0.4); },
+    roll() { const power = this.power; this.mark = power; this.stop(); this.flown = false; world.roll({ ...launch(this.aim), power, ahead: this.ahead ?? 0 }); if (this.aim.spin) this.aim.spin = 0; this.ahead = 0; audio.rolling(power); input.rumble(30, 0.3 + power * 0.4); },
     // Where a finger is on the lane, from -1 to 1.
     across(px) { const [a] = view.project(spot.view.world(-REACH, 0, START)), [b] = view.project(spot.view.world(REACH, 0, START)); return clamp((px - a) / (b - a) * 2 - 1); },
     // You can start the next swipe while the last ball is still falling. It rolls as soon as the lane is clear.
-    down(e) { if (this.phase !== 'play' || rules.over || this.charge != null || (world.ball && !this.flown)) return; this.queued = null; this.swipe = { x: e.clientX, y: e.clientY, span: Math.max(100, Math.min(innerHeight * 0.42, e.clientY * 0.85)) }; this.aim = { x: this.across(e.clientX), turn: 0 }; },
-    move(e) { const s = this.swipe; if (!s) return; const up = s.y - e.clientY - SWIPE; if (up <= 0) { this.power = 0; this.aim = { x: this.across(e.clientX), turn: 0 }; s.x = e.clientX; return; } this.power = clamp(up / s.span, 0, 1); this.aim.turn = clamp(Math.atan2(e.clientX - s.x, up + SWIPE) / 0.6); },
+    down(e) { if (this.phase !== 'play' || rules.over || this.charge != null || (world.ball && !this.flown)) return; this.queued = null; this.swipe = { x: e.clientX, y: e.clientY, path: [[e.clientX, e.clientY]], span: Math.max(100, Math.min(innerHeight * 0.56, e.clientY * 0.85)) }; this.aim = { x: this.across(e.clientX), turn: 0, spin: 0 }; },
+    move(e) { const s = this.swipe; if (!s) return; const up = s.y - e.clientY - SWIPE; if (up <= 0) { this.power = 0; this.aim = { x: this.across(e.clientX), turn: 0, spin: 0 }; s.x = e.clientX; s.path = [[e.clientX, e.clientY]]; return; } this.power = clamp(up / s.span, 0, 1); s.path.push([e.clientX, e.clientY]); Object.assign(this.aim, readSwipe(s.path)); },
     up(e) { if (!this.swipe) return; if (e.type !== 'pointercancel') this.move(e); if (e.type !== 'pointercancel' && this.power > 0.02) { this.ahead = this.power * LEAD; if (this.waiting) this.roll(); else { this.queued = { aim: this.aim, power: this.power, ahead: this.ahead }; this.swipe = null; } } else this.stop(); },
     say(a, b = '', t = 1.6) { const e = $('alSay'); e.firstElementChild.textContent = a; e.lastElementChild.textContent = b; e.className = ''; void e.offsetWidth; e.className = 'on'; this.sayT = t; },
     pop(n, big) { const p = pops.reduce((a, b) => a.t < b.t ? a : b), [x, y] = view.project(spot.view.world(n.x, n.y + 0.45, n.z)); p.t = 0.9; p.e.textContent = num(n.points); p.e.className = ''; void p.e.offsetWidth; p.e.style.left = `${x}px`; p.e.style.top = `${y}px`; p.e.className = big ? 'on big' : 'on'; },
@@ -59,14 +60,14 @@ export function alleyMode({ store, input, audio, view, spot, world, rules, go, b
         this.wait = Math.max(0, this.wait - dt); this.tapped = Math.max(0, (this.tapped ?? 0) - dt);
         if (this.waiting && this.queued) { const q = this.queued; this.aim = q.aim; this.power = q.power; this.ahead = q.ahead; this.roll(); } if (this.eager && !input.held('confirm')) this.eager = false; if (this.waiting && this.eager) { this.eager = false; this.charge = 0; }
         if (this.waiting && !this.swipe) {
-          const turn = (input.held('rb') || input.held('rt') ? 1 : 0) - (input.held('lb') || input.held('lt') ? 1 : 0) + input.look.x, slow = this.charge == null ? 1 : 0.4; this.aim.x = clamp(this.aim.x + input.axes.x * dt * 1.5 * slow); this.aim.turn = clamp(this.aim.turn + turn * dt * 1.6 * slow);
+          const by = (r, l) => (input.held(r) ? 1 : 0) - (input.held(l) ? 1 : 0), turn = by('rb', 'lb'), spin = by('rt', 'lt') + input.look.x, slow = this.charge == null ? 1 : 0.4; this.aim.x = clamp(this.aim.x + input.axes.x * dt * 1.5 * slow); this.aim.turn = clamp(this.aim.turn + turn * dt * 1.3 * slow); this.aim.spin = clamp(this.aim.spin + spin * dt * 1.6 * slow);
           // The meter fills and empties for as long as you hold.
           if (this.charge != null) { this.charge += dt; const k = this.charge / FILL % 2; this.power = k > 1 ? 2 - k : k; if (!input.held('confirm') && this.tapped <= 0) this.roll(); }
         }
         world.update(dt * PACE); const ev = world.events; world.events = []; for (const e of ev) this.hear(e); const notes = rules.notes; rules.notes = []; for (const n of notes) this.react(n);
         if (rules.over && this.wait <= 0) { this.finish(); return; } this.paint();
       }
-      spot.view.sync(t, dt, { aim: this.waiting ? { ...this.aim, ahead: this.swipe ? this.power * LEAD : 0 } : null, beat: audio.jamBeat ?? undefined });
+      spot.view.sync(t, dt, { aim: this.waiting ? { ...launch(this.aim), power: this.power || 0.5, ahead: this.swipe ? this.power * LEAD : 0 } : null, beat: audio.jamBeat ?? undefined });
     },
   };
   return m;
