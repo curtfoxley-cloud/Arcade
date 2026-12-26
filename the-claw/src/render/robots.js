@@ -29,7 +29,7 @@ export const ROBOTS = {
   },
   // Little people, about a coin tall next to the robots.
   person({ job = 'pilot' } = {}) { return [...plinth('#6d747e', 0.95), ...place(worker(job), 0, 0.05, 0, 1.15, -0.25)]; },
-  crew() { return [...plinth('#6d747e', 1.35), ...place(worker('mechanic'), -0.36, 0.05, 0.12, 0.82, 0.25), ...place(worker('painter'), 0.36, 0.05, 0.12, 0.82, -0.3), ...place(worker('boss'), 0, 0.05, -0.14, 0.92, 0)]; },
+  mechanics() { return [...plinth('#6d747e', 1.35), ...place(worker('mechanic'), -0.36, 0.05, 0.12, 0.82, 0.25), ...place(worker('painter'), 0.36, 0.05, 0.12, 0.82, -0.3), ...place(worker('boss'), 0, 0.05, -0.14, 0.92, 0)]; },
   // The pieces, still on the frame.
   sprue() {
     const c = '#e08a3a', o = [], f = (w, h) => [...both(s => [beam([-w, s * h, 0], [w, s * h, 0], 0.024, c), beam([s * w, -h, 0], [s * w, h, 0], 0.024, c)]), ...both(s => both(q => [ball(0.026, c, { p: [s * w, q * h, 0] })]))]; const put = (list, x, y, k) => { for (const q of list) { q.color = c; q.m = 'satin'; q.geo.scale(k, k, k * 0.7); q.geo.translate(x, y, 0); } return list; };
