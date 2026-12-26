@@ -211,12 +211,12 @@ test('pinball: a flipper answers in 60 thousandths of a second, and throws a res
 test('pinball: scoring, the saved ball, the tilt, the sagas, and the final payout', () => {
   const w = new PinWorld(), r = new Rules(w), hit = (type, o = {}) => { w.events.push({ type, x: 0, y: 5, v: 9, ...o }); r.update(0.001); }, P = PINBALL; r.start(); hit('launch'); hit('bumper', { id: 0 }); assert.equal(r.score, P.points.bumper);
   hit('drain'); assert.equal(r.ball, 1, 'the ball was saved'); assert.equal(r.saves, 1); r.saveT = 0; for (const i of [0, 1, 2, 3]) hit('drop', { i }); assert.ok(r.feats.has('drops')); r.update(1.3); assert.ok(r.drops.every(q => !q) && w.drops.every(d => d.up)); for (const i of [0, 1, 2, 3]) hit('hammer', { i }); assert.equal(r.times, 2); r.hot = 0;
-  for (const s of P.sagas) { hit('hall'); assert.equal(r.saga.def.id, s.id); const kind = s.on[0]; for (let i = 0; i < s.count; i++) if (kind === 'orbit') { hit('over', { id: 'spinner', dir: 1 }); hit('over', { id: 'orbitTop' }); } else hit(kind, { id: 0, i: i % 4 }); assert.equal(r.saga, null, s.id); r.hot = 0; } assert.ok(r.feats.has('valhalla'));
-  while (!r.battle) hit('serpent', { hard: true }); assert.equal(w.balls.length, P.multiball + (w.balls.length - P.multiball)); for (let i = 0; i < P.jackpots; i++) hit('ramp'); hit('serpent', { hard: true }); assert.ok(r.feats.has('jackpot'));
+  for (const s of P.sagas) { hit('hall'); assert.equal(r.saga.def.id, s.id); const kind = s.on[0]; for (let i = 0; i < s.count; i++) if (kind === 'orbit') { hit('over', { id: 'spinner', dir: 1 }); hit('over', { id: 'orbitTop' }); } else hit(kind, { id: 0, i: i % 4, hard: true }); assert.equal(r.saga, null, s.id); r.hot = 0; } assert.ok(r.feats.has('valhalla'));
+  while (!w.hungry) hit('serpent', { hard: true }); assert.equal(r.battle, false); hit('swallow'); assert.ok(r.battle); for (let i = 0; i < P.jackpots; i++) hit('ramp'); hit('serpent', { hard: true }); assert.ok(r.feats.has('jackpot'));
   const kept = JSON.parse(JSON.stringify(r.save())), r2 = new Rules(new PinWorld()); r2.resume(kept); assert.equal(r2.score, r.score); assert.equal(r2.w.balls.length, 1);
   for (let i = 0; i < 3; i++) r2.nudge(3); assert.ok(r2.tilted); const at = r2.score; r2.w.events.push({ type: 'bumper', id: 0, x: 0, y: 0, v: 5 }); r2.update(0.001); assert.equal(r2.score, at, 'a tilted table scores nothing');
   for (let b = r2.ball; b <= P.balls; b++) { r2.saveT = 0; r2.valkyrie = false; r2.w.balls.length = 0; r2.w.events.push({ type: 'drain', x: 0, y: 0 }); r2.update(0.001); r2.update(3); } assert.ok(r2.over); assert.equal(r2.tickets(), P.payout.findLast(p => r2.score >= p.score).tickets);
-  assert.deepEqual(P.hoard.map(i => i.feat).sort(), ['combo', 'drops', 'hall', 'hammers', 'jackpot', 'lanes', 'ragnarok', 'saga', 'valhalla']); assert.ok(P.payout.every((p, i, a) => !i || (p.score > a[i - 1].score && p.tickets > a[i - 1].tickets)));
+  assert.deepEqual(P.hoard.map(i => i.feat).sort(), ['combo', 'crew', 'drops', 'hall', 'hammers', 'jackpot', 'lanes', 'ragnarok', 'saga', 'valhalla']); assert.ok(P.payout.every((p, i, a) => !i || (p.score > a[i - 1].score && p.tickets > a[i - 1].tickets)));
 });
 test('every cute history figure has a line to say, and its ink outline cannot be touched', async () => {
   const st = STATIONS.find(s => s.id === 'cuties'); assert.equal(st.items.length, 24); assert.equal(new Set(st.items.map(i => i.gag)).size, 24);
@@ -260,6 +260,18 @@ test('Zen Mode: plays are free, nothing is kept, and the regular prices come bac
 test('Zen Mode: pushes still move the prizes the same way, and the machine never locks', async () => {
   const { Nudge } = await import('../src/claw/nudge.js'), run = calm => { const n = new Nudge(), path = []; n.calm = calm; n.push({ x: 1, z: 0 }); for (let i = 0; i < 200; i++) { n.step(1 / 120); path.push(n.gravity(18)); } return { n, path }; }, a = run(false), b = run(true); assert.deepEqual(a.path, b.path); assert.ok(a.n.heat > 0); assert.equal(b.n.heat, 0);
   for (let k = 0; k < 12; k++) { assert.ok(b.n.push({ x: 1, z: 0 })); for (let i = 0; i < 400 && b.n.active; i++) b.n.step(1 / 120); } assert.equal(b.n.locked, false);
+});
+test('pinball: the crew fills the ship once each, earns one extra ball, and Valhalla pays every big shot', () => {
+  const P = PINBALL, r = new Rules(new PinWorld()), hit = (type, o = {}) => { r.w.events.push({ type, x: 0, y: 5, v: 9, hard: true, ...o }); r.update(0.001); }, orbit = side => { hit('over', side === 'L' ? { id: 'spinner', dir: 1 } : { id: 'orbitR', dir: 1 }); hit('over', { id: 'orbitTop' }); };
+  r.start(); hit('ramp'); hit('ramp'); assert.equal(r.crew.filter(Boolean).length, 1); orbit('L'); orbit('R'); hit('hall'); assert.equal(r.voyages, 0); hit('serpent'); assert.equal(r.voyages, 1); assert.ok(r.feats.has('crew')); assert.equal(r.extra, 1); assert.ok(r.crew.every(q => !q));
+  r.saveT = 0; r.w.balls.length = 0; hit('drain'); r.update(3); assert.equal(r.ball, 1, 'the extra ball did not come'); assert.equal(r.extra, 0);
+  r.feast = P.feastTime; const at = r.score; r.combo = 0; hit('ramp'); assert.ok(r.score - at >= P.points.ramp + P.points.feast); r.saveT = 0; r.w.balls.length = 0; hit('drain'); assert.equal(r.bonus, null, 'Valhalla lost a ball'); r.fresh = false; r.update(P.feastTime + 1); assert.equal(r.feast, 0);
+});
+test('pinball: a hungry serpent swallows one ball and spits out three', () => {
+  const w = new PinWorld(), b = w.serve(); w.hungry = true; b.x = -0.55; b.y = 5.5; b.vy = 14; const seen = []; for (let i = 0; i < 4500; i++) { w.step(); seen.push(...w.events.map(e => e.type)); w.events = []; } assert.equal(seen.filter(t => t === 'swallow').length, 1); assert.equal(seen.filter(t => t === 'spit').length, 3); assert.equal(w.hungry, false); assert.equal(w.belly, null);
+});
+test('pinball: both ramps can be climbed, a slow ball rolls back, and the hall lets go', () => {
+  for (const [id, x, y, vx, vy] of [['ramp', 1.52, 6.2, 0, 24], ['hall', -2.4, 8.2, -4, 24]]) for (const k of [1, 0.35]) { const w = new PinWorld(), b = w.serve(); Object.assign(b, { x, y, vx: vx * k, vy: vy * k }); const seen = []; for (let i = 0; i < 6000 && !seen.includes('rampOut') && !seen.includes('rampBack'); i++) { w.step(); seen.push(...w.events.map(e => e.type)); w.events = []; } assert.deepEqual([seen.includes(id), seen.includes('rampOut')], [k === 1, k === 1], `${id} at ${k}: ${seen}`); }
 });
 test('Zen pinball: every ball comes back, sagas have no clock, and the table never tilts', async () => {
   const { Rules } = await import('../src/pinball/rules.js'), { PinWorld } = await import('../src/pinball/world.js'), w = new PinWorld(), r = new Rules(w); r.start(true); r.saga = { def: { name: 'x', on: [], count: 2, time: 9 }, have: 0, t: 9 }; r.fresh = false;

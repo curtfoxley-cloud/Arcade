@@ -92,8 +92,26 @@ export class Audio {
     if (has('guitar')) for (const n of [0, i % 4 < 2 ? 7 : 9]) this.#pluck(hz(r + 12 + n), t, i % 2 ? 0.09 : 0.2, 0.034, 'sawtooth');
     if (has('harp')) { const lick = { 1: [0, 24, 0, 27, 0, 29, 27, 24], 3: [34, 0, 31, 0, 0, 29, 27, 24], 5: [0, 0, 29, 30, 31, 0, 27, 0], 7: [36, 0, 0, 34, 31, 0, 29, 0], 9: [0, 34, 31, 29, 0, 27, 24, 0], 11: [24, 0, 27, 0, 28, 0, 31, 0] }[bar]?.[i]; if (lick) this.#pluck(hz(lick) * 0.955, t, 0.32, 0.05, 'square', hz(lick)); }
   }
-  #pluck(f, t, len, gain, type, to = f) { const c = this.ctx, o = c.createOscillator(), g = c.createGain(), k = c.createBiquadFilter(); k.type = 'lowpass'; k.frequency.value = type === 'sawtooth' || type === 'square' ? 1500 : 4000; o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + Math.min(0.09, len)); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(k).connect(g).connect(this.juke); o.start(t); o.stop(t + len + 0.02); }
-  #brush(t, f, len, gain) { const c = this.ctx, n = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); n.buffer = this.noise; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 0.8; g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len); n.connect(b).connect(g).connect(this.juke); n.start(t, (t * 7.3) % 0.5); n.stop(t + len); }
+  // The pinball table's synthesizers, in A minor. More heat adds more parts: 0 is a quiet game, 1 is a saga, 2 is a battle.
+  synths(on, heat = 0) {
+    if (!this.ctx || this.ctx.state !== 'running') return; const c = this.ctx, now = c.currentTime;
+    if (!this.arena) { this.arena = c.createGain(); this.arena.gain.value = 0; this.arena.connect(this.out); }
+    if (on !== this.synthing) { this.synthing = on; this.arena.gain.setTargetAtTime(on ? 0.62 : 0, now, on ? 0.3 : 0.12); if (on) { this.synStep = 0; this.synNext = now + 0.1; } } if (!on) return; if (this.synNext < now) this.synNext = now + 0.05;
+    while (this.synNext < now + 0.26) { this.#synth(this.synStep, this.synNext, heat); this.synNext += 60 / [116, 126, 144][heat] / 4; this.synStep = (this.synStep + 1) % 128; }
+  }
+  #synth(s, t, heat) {
+    const i = s % 16, bar = Math.floor(s / 16), root = [0, -4, 3, -2, 0, -4, -7, -5][bar], minor = [1, 0, 0, 0, 1, 0, 1, 0][bar], hz = n => 110 * 2 ** (n / 12), out = this.arena, chord = [0, minor ? 3 : 4, 7, 12];
+    if (i % 4 === 0) this.#pluck(110, t, 0.15, heat ? 0.34 : 0.22, 'sine', 42, out); if (i % 8 === 4) this.#brush(t, 1700, 0.14, heat ? 0.2 : 0.11, out); if (heat || i % 4 === 2) this.#brush(t, 8200, 0.03, i % 4 === 2 ? 0.08 : 0.035, out);
+    if (i % 2 === 0) this.#pluck(hz(root - 12 + (i % 8 === 6 ? 12 : 0)), t, 0.17, 0.15, 'sawtooth', undefined, out);
+    if (heat) this.#pluck(hz(root + 12 + chord[(i * 3 + bar) % 4]), t, 0.1, 0.034, 'square', undefined, out);
+    if (heat > 1) { const tune = [[12, 0, 0, 15, 0, 0, 19, 0, 17, 0, 15, 0, 14, 0, 15, 0], [12, 0, 0, 8, 0, 0, 12, 0, 15, 0, 0, 0, 14, 0, 12, 0], [15, 0, 0, 19, 0, 0, 22, 0, 24, 0, 22, 0, 19, 0, 15, 0], [14, 0, 0, 17, 0, 0, 14, 0, 10, 0, 0, 0, 0, 0, 0, 0]][bar % 4][i]; if (tune) { this.#pluck(hz(tune + 12), t, 0.3, 0.06, 'sawtooth', undefined, out); this.#pluck(hz(tune + 12) * 1.006, t, 0.3, 0.045, 'sawtooth', undefined, out); } }
+    else if (i === 0 && bar % 2 === 0) for (const n of chord) this.#pluck(hz(root + 12 + n), t, 1.7, 0.02, 'sawtooth', undefined, out);
+  }
+  gulp() { this.tone(420, { len: 0.28, to: 70, gain: 0.4 }); this.hiss({ t: 0.1, len: 0.2, f: 500, to: 200, gain: 0.3 }); for (let i = 0; i < 3; i++) this.tone(70, { t: 0.8 + i * 0.45, len: 0.22, to: 48, gain: 0.35 }); }
+  roar() { for (const f of [92, 97, 139]) this.tone(f, { len: 0.9, to: f * 0.55, gain: 0.14, type: 'sawtooth' }); this.hiss({ len: 0.8, f: 700, to: 240, q: 0.7, gain: 0.35 }); }
+  aboard(i) { [0, 4, 7].forEach((n, k) => this.tone(330 * 2 ** ((n + i * 2) / 12), { t: k * 0.07, len: 0.2, gain: 0.13, type: 'square' })); }
+  #pluck(f, t, len, gain, type, to = f, out = this.juke) { const c = this.ctx, o = c.createOscillator(), g = c.createGain(), k = c.createBiquadFilter(); k.type = 'lowpass'; k.frequency.value = type === 'sawtooth' || type === 'square' ? 1500 : 4000; o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + Math.min(0.09, len)); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(k).connect(g).connect(out); o.start(t); o.stop(t + len + 0.02); }
+  #brush(t, f, len, gain, out = this.juke) { const c = this.ctx, n = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); n.buffer = this.noise; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 0.8; g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len); n.connect(b).connect(g).connect(out); n.start(t, (t * 7.3) % 0.5); n.stop(t + len); }
   // A lick for a ring, on the blues scale. A better ring gets a longer and higher one.
   lick(ring, lit) { const up = [0, 3, 5, 6, 7, 10, 12, 15, 17, 18, 19, 22, 24], n = { 20: 3, 30: 4, 40: 5, 50: 6, 100: 9 }[ring], from = { 20: 0, 30: 2, 40: 3, 50: 4, 100: 4 }[ring]; for (let i = 0; i < n; i++) { const f = 329.6 * 2 ** (up[Math.min(12, from + i)] / 12); this.tone(f * 0.97, { t: i * 0.075, len: i === n - 1 ? 0.5 : 0.13, to: f, gain: 0.15, type: 'square' }); if (lit) this.tone(f * 1.5, { t: i * 0.075, len: 0.14, gain: 0.08 }); } }
   // The oldest joke in music, for a gutter ball.
