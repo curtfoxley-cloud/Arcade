@@ -11,7 +11,7 @@
 <body>
 <canvas id="gl" aria-label="The arcade"></canvas>
 <div id="ui">
-  <div id="purse" aria-live="polite"><span class="tix"><b id="tix">0</b> tickets</span><span class="tok"><b id="tok">0</b> tokens</span></div>
+  <div id="purse" aria-live="polite"><span class="tix"><b id="tix">0</b> tickets</span><button class="tok" id="tokBtn" aria-label="What tokens are for" tabindex="-1"><b id="tok">0</b> tokens<i class="touch">?</i></button></div>
 
   <section id="home" class="screen">
     <h1>The Claw</h1>
@@ -20,6 +20,7 @@
     <div class="top">
       <button data-go="collection">Collection <i id="homeCount"></i></button>
       <button data-go="challenges">Challenges <i id="homeReady" hidden></i></button>
+      <button data-go="exchange">Tokens</button>
       <button data-go="room">Room</button>
       <button data-go="settings">Settings</button>
       <button id="homeZen" aria-pressed="false">Zen</button>
@@ -76,6 +77,14 @@
     <div id="alPops" aria-hidden="true"></div><div id="alSay" role="status"><b></b><span></span></div>
     <p id="alHint"></p>
     <div id="alCard"><p id="alTag"></p><h2 id="alTitle"></h2><div id="alPay"></div><p id="alNote"></p><div class="row" id="alBtns"></div></div>
+  </section>
+
+  <section id="exchange" class="screen">
+    <header><button class="corner" data-act="back">Back</button><div><h2>Token exchange</h2><p>Tokens turn your extras into things you are missing. <b id="exHave"></b></p></div></header>
+    <div class="cols">
+      <div><h3>1. Trade your extras</h3><p id="exNone">You have no extras to trade yet. When a capsule gives you something twice, it shows up here. Things on display stay on display.</p><div id="exExtras" class="cells"></div></div>
+      <div><h3>2. Claim what you are missing</h3><p id="exAll" hidden>You are missing nothing here. The machines are a little worried.</p><div id="exMissing"></div></div>
+    </div>
   </section>
 
   <section id="reveal" class="screen">

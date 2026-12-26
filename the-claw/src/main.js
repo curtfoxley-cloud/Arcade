@@ -12,6 +12,7 @@ import { pinballMode } from './pinball/pinballMode.js';
 import { PinballView } from './render/pinballView.js';
 import { AlleyWorld } from './alley/world.js';
 import { AlleyRules } from './alley/rules.js';
+import { exchangeMode } from './tokens/exchangeMode.js';
 import { alleyMode } from './alley/alleyMode.js';
 import { AlleyView } from './render/alleyView.js';
 import { casesMode } from './cases/casesMode.js';
@@ -94,7 +95,7 @@ async function start() {
   // One card on the home screen for each machine, in floor order.
   // One panel for each type of game, with its machines inside.
   const spotButton = id => { const m = [...MACHINES, ...STATIONS, PULLTAB, PINBALL, ALLEY].find(q => q.id === id), b = document.createElement('button'), t = document.createElement('b'), u = document.createElement('span'); b.className = 'big'; b.dataset.go = id; b.style.setProperty('--a', m.card[0]); b.style.setProperty('--b2', m.card[1]); t.textContent = m.short; u.dataset.cost = m.cost; b.append(t, u); return b; };
-  $('spots').replaceChildren(...GROUPS.map(g => { const box = document.createElement('div'), h = document.createElement('h2'), how = document.createElement('span'), row = document.createElement('div'); box.className = 'group'; box.setAttribute('role', 'group'); box.setAttribute('aria-labelledby', h.id = `grp-${g.id}`); box.style.setProperty('--n', g.ids.length); how.textContent = g.how; h.append(g.name, ' ', how); row.append(...g.ids.map(spotButton)); box.append(h, row); return box; }));
+  $('spots').replaceChildren(...GROUPS.map(g => { const box = document.createElement('div'), h = document.createElement('h2'), how = document.createElement('span'), row = document.createElement('div'); box.className = g.ids.length > 1 ? 'group' : 'group solo'; box.setAttribute('role', 'group'); box.setAttribute('aria-labelledby', h.id = `grp-${g.id}`); box.style.setProperty('--n', g.ids.length); how.textContent = g.how; h.append(g.name, ' ', how); row.append(...g.ids.map(spotButton)); box.append(h, row); return box; }));
 
   // Zen Mode: free plays, no clocks, no tilt, evening light, and soft music. The collection is the same one.
   const fee = n => store.s.zen ? 'Free' : `${n} ticket${n > 1 ? 's' : ''}`;
@@ -359,8 +360,13 @@ async function start() {
   const army = armyMode({ store, stage, view, input, audio, go: (...a) => go(...a), btn, hint, toast: (...a) => toast(...a), turnAxis, clock: () => time });
   const pinball = pinballMode({ store, input, audio, view, pin, world: pinWorld, rules: pinRules, go: (...a) => go(...a), btn, hint, toast: (...a) => toast(...a) });
   const alley = alleyMode({ store, input, audio, view, spot: lane, world: laneWorld, rules: laneRules, go: (...a) => go(...a), btn, hint, toast: (...a) => toast(...a) });
+  const exchange = exchangeMode({ store, input, audio, view, go: (...a) => go(...a), toast: (...a) => toast(...a) });
+  // The token count is a button on the screens where leaving loses nothing. Anywhere else it explains itself.
+  $('tokBtn').onclick = () => { audio.press(); if (mode === exchange) return; if ([home, collection, chal, room, settings].includes(mode)) go('exchange'); else toast('Trade extras for tokens. Spend tokens on things you are missing. You can do both on the first screen.', 4200); };
+  // The top buttons wrap on a narrow phone. The machine list below needs to know where they end.
+  new ResizeObserver(() => { const q = document.querySelector('#home .top'); if (q.offsetHeight) $('home').style.setProperty('--topend', `${q.offsetTop + q.offsetHeight}px`); }).observe(document.querySelector('#home .top'));
   const cases = casesMode({ store, stage, view, input, audio, go: (...a) => go(...a), btn, hint, toast: (...a) => toast(...a), turnAxis, clock: () => time });
-  const MODES = { pinball, alley, army, cases, home, claw, gasha, pull, tear, reveal, collection, settings, room, picker, challenges: chal };
+  const MODES = { exchange, pinball, alley, army, cases, home, claw, gasha, pull, tear, reveal, collection, settings, room, picker, challenges: chal };
 
   // ---- Pointer wiring ----
   for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => { audio.press(); const t = b.dataset.go; const m = bays.find(q => q.def.id === t), g = stalls.find(q => q.station.id === t); if (m) { use(m); go('claw'); } else if (g) { useStall(g); go('gasha'); } else if (t === PULLTAB.id) go('pull'); else if (t === PINBALL.id) go('pinball'); else go(t, t === 'collection' ? {} : undefined); };

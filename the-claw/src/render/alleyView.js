@@ -73,7 +73,7 @@ export class AlleyView {
   }
   // `aim` is where the next ball waits: { x, turn }, or null while no ball is waiting. `beat` counts the music.
   sync(t, dt = 1 / 60, { aim = null, beat = t * 1.8 } = {}) {
-    const w = this.w, q = this.rules, M = new THREE.Matrix4(), c = new THREE.Color(), play = !q.over; this.ball.visible = !!(w.ball || aim); if (w.ball) { const p = w.ball.translation(), r = w.ball.rotation(); this.ball.position.set(p.x, p.y, p.z); this.ball.quaternion.set(r.x, r.y, r.z, r.w); } else if (aim) this.ball.position.set(aim.x * REACH, BALL, START);
+    const w = this.w, q = this.rules, M = new THREE.Matrix4(), c = new THREE.Color(), play = !q.over; this.ball.visible = !!(w.ball || aim); if (w.ball) { const p = w.ball.translation(), r = w.ball.rotation(); this.ball.position.set(p.x, p.y, p.z); this.ball.quaternion.set(r.x, r.y, r.z, r.w); } else if (aim) { this.ball.position.set(aim.x * REACH, BALL, START - (aim.ahead ?? 0)); this.ball.rotation.set(-(aim.ahead ?? 0) / BALL, 0, 0); }
     this.arrow.visible = !!aim && !w.ball; if (aim) { this.arrow.position.x = aim.x * REACH; this.arrow.position.z = START; this.arrow.rotation.y = -aim.turn * TURN; this.arrow.material.opacity = 0.75 + 0.25 * Math.sin(t * 5); } this.rack.count = play ? A.balls - q.ball : A.balls;
     const blink = Math.sin(t * 8) > -0.2; for (const r of this.rims) { const ring = ringOf(r.c.id), lit = play && ring === q.lit; r.hit *= Math.exp(-dt * 2.6); c.copy(r.base).multiplyScalar(lit ? (blink ? 1.5 : 0.35) : 0.42); if (r.hit > 0.05) c.set(Math.sin(t * 40) > 0 ? '#ffffff' : RING[ring]); r.light.material.color.copy(c); }
     // Everyone nods on the beat.

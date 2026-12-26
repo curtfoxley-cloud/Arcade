@@ -7,6 +7,7 @@ import { WarTable, ARMY, cleanArmy } from '../src/army/table.js'; import { FORMA
 import { nextPrize, most } from '../src/claw/stock.js';
 import { PinWorld } from '../src/pinball/world.js'; import { Rules } from '../src/pinball/rules.js';
 import { AlleyWorld } from '../src/alley/world.js'; import { AlleyRules } from '../src/alley/rules.js'; import { CUPS } from '../src/alley/lane.js'; import { ALLEY, alleyTickets } from '../src/data/alley.js';
+import { cleanRoom } from '../src/room/shelves.js';
 await ready();
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), m }; };
 const D = MACHINES[0];
@@ -286,4 +287,12 @@ test('alley: a game waits in the save, and a damaged one is dropped', () => {
   const r = new AlleyRules(); r.start(); r.land('20'); r.land('100R'); const kept = r.save(), q = new AlleyRules(); q.resume(AlleyRules.clean(JSON.parse(JSON.stringify(kept)))); assert.deepEqual(q.save(), kept); assert.equal(q.over, false);
   for (const bad of [null, 5, {}, { ball: 99, score: 1 }, { ball: 2.5, score: 1 }, { ball: 2, score: 'x' }]) assert.equal(AlleyRules.clean(bad), null); assert.deepEqual(AlleyRules.clean({ ball: 2, score: 10, band: ['bass', 'bass', 'nobody'] }).band, ['bass']);
   const old = Store.migrate({ tickets: 9 }); assert.deepEqual(old.alley, { best: 0, games: 0, game: null });
+});
+
+test('the token exchange leaves things on display alone', () => {
+  const s = new Store(mem()); s.collect('d-pork'); assert.equal(s.canTrade('d-pork'), false); s.collect('d-pork'); assert.equal(s.canTrade('d-pork'), true);
+  s.update(q => { q.room = cleanRoom({ [DISPLAYS[0].id]: [{ id: 'd-pork' }, { id: 'd-pork' }] }, q.items); }); assert.equal(s.canTrade('d-pork'), false, 'both are on a shelf'); s.collect('d-pork'); assert.equal(s.canTrade('d-pork'), true);
+});
+test('alley: a swipe that carries the ball does not break the lane', () => {
+  const w = new AlleyWorld(); w.warm(); assert.equal(w.ball, null); assert.equal(w.events.length, 0); const got = new Set(); for (const x of [-0.92, 0, 0.92]) for (let i = 1; i <= 20; i++) got.add(w.outcome({ x, turn: 0, power: i / 20, ahead: i / 20 * 1.1 })); for (const c of CUPS) assert.ok(got.has(c.id), `${c.id} is out of reach of a swipe`);
 });
