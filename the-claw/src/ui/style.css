@@ -155,3 +155,4 @@ input[type=range]{accent-color:var(--must);height:36px;width:100%;margin:0;touch
 /* Upright, the machines scroll in the space under the top buttons and never slide behind them. */
 @media(max-aspect-ratio:1/1){#home nav{flex-flow:row wrap;align-content:start;max-height:calc(100% - var(--t) - var(--b) - 176px);overflow:hidden auto;touch-action:pan-y}#home nav button{touch-action:pan-y}.group{flex:0 0 100%}.group.solo{flex-basis:calc(50% - 4px)}.solo>div{grid-template-columns:1fr!important}.solo h2 span{display:none}}
 @media(max-aspect-ratio:1/1){#home nav{max-height:calc(100% - var(--topend,230px) - var(--b) - 6px)}}
+#turnBtn{display:none}@media(max-aspect-ratio:1/1){.dev-touch #turnBtn:not([hidden]){display:block}}

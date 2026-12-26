@@ -350,7 +350,11 @@ async function start() {
   $('sMusic').onclick = () => { store.update(s => { s.settings.music = !s.settings.music; }); audio.tap(); settings.paint(); };
   $('sRumble').onclick = () => { store.update(s => { s.settings.rumble = !s.settings.rumble; }); input.rumbleOn = store.s.settings.rumble; input.rumble(80, 0.6); settings.paint(); };
   $('sQuality').onclick = () => { store.update(s => { s.settings.quality = { auto: 'high', high: 'low' }[s.settings.quality] ?? 'auto'; }); view.setQuality(store.s.settings.quality); pace.cool = store.s.settings.quality === 'low'; settings.paint(); };
-  $('sFull').onclick = () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => toast('Full screen is not available here.')); };
+  // Full screen on a phone also holds the game sideways, where the browser allows it.
+  const sideways = async () => { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (view.handheld) await screen.orientation?.lock?.('landscape').catch(() => {}); };
+  const noFull = () => toast('Full screen is not available here.');
+  $('sFull').onclick = () => { (document.fullscreenElement ? document.exitFullscreen() : sideways()).catch(noFull); };
+  $('turnBtn').hidden = !document.fullscreenEnabled || !screen.orientation?.lock; $('turnBtn').onclick = () => { audio.press(); sideways().catch(noFull); };
   $('sErase').onclick = () => { if (!armed) { armed = 1; settings.paint(); return; } armed = 0; if (round) { round = null; claw.prizes = []; settings.back = 'home'; } home.told = 0; store.reset(); pinRules.over = true; pinWorld.balls.length = 0; pinball.phase = 'ready'; laneRules.over = true; laneRules.score = 0; laneWorld.clear(); alley.phase = 'ready'; setMood(); for (const { disp: d } of stalls) { d.take(); d.unlocked = false; d.turned = 0; } hang(); for (const b of [...bays].reverse()) { use(b); restack(); saveLayout(); } settings.paint(); toast('Save erased. The shelves are bare again.'); };
 
   // ---- The collection room ----
@@ -408,7 +412,10 @@ async function start() {
   const play = () => mode === pinball ? (pinWorld.balls.length && !pinRules.over ? 'reflex' : null) : mode === alley ? (alley.rolling || alley.charge != null || alley.swipe ? 'reflex' : null) : mode === claw ? (ctl.busy || round?.timed || cw.falling || cw.nudge.active || input.axes.x || input.axes.y ? 'busy' : null) : mode === gasha ? (disp.out && !disp.landed ? 'busy' : null) : null;
   for (const e of ['pointerdown', 'pointermove', 'pointerup', 'keydown', 'keyup', 'wheel', 'scroll']) addEventListener(e, () => pace.wake(performance.now()), { capture: true, passive: true });
   const padUsed = () => { try { return [...navigator.getGamepads()].some(p => p?.connected && (p.buttons.some(b => b.pressed) || p.axes.some(a => Math.abs(a) > 0.18))); } catch { return false; } };
-  const loop = n => { if (run && padUsed()) pace.wake(n); if (run && pace.due(n, play())) { if (n - pace.touched > (store.s.zen && S().music ? 300000 : 20000) && !play()) audio.rest(); const dt = Math.min(0.1, (n - last) / 1000); last = n; frame(dt); } requestAnimationFrame(loop); };
+  // The window changed shape. Draw at once, and let go of anything a thumb was holding if the phone turned.
+  let wide = innerWidth > innerHeight; const refit = n => { if (!view.fit()) return; pace.wake(n); pace.last = -1e9; view.snap = true; if (wide !== (wide = innerWidth > innerHeight)) { input.drop(); $('joy').onpointercancel(); } };
+  for (const [q, e] of [[window, 'resize'], [window, 'orientationchange'], [document, 'fullscreenchange'], [screen.orientation, 'change']]) q?.addEventListener?.(e, () => refit(performance.now()));
+  const loop = n => { refit(n); if (run && padUsed()) pace.wake(n); if (run && pace.due(n, play())) { if (n - pace.touched > (store.s.zen && S().music ? 300000 : 20000) && !play()) audio.rest(); const dt = Math.min(0.1, (n - last) / 1000); last = n; frame(dt); } requestAnimationFrame(loop); };
   frame(1 / 60); $('boot').classList.add('gone'); requestAnimationFrame(loop);
   // Handle for automated tests and for poking around in the console.
   globalThis.theClaw = { store, audio, setMood, get cw() { return cw; }, get ctl() { return ctl; }, bays, use, stalls, useStall, pace, play, get disp() { return disp; }, view, stage, input, go, frame, room, shelves, challenges, startRound, rounds: ROUNDS, pinWorld, pinRules, pinball, pin, laneWorld, laneRules, alley, lane, get round() { return round; }, pause: v => { run = !v; }, get mode() { return mode.name; } };

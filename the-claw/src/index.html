@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>The Claw</title>
 <meta name="claude:search" content="The Claw is a playable 3D arcade game. Players steer physics-based claw machines to win toys and northern Minnesota fish, spend tickets at gashapon capsule machines with dumpling, Northwoods, Great Lakes, kaiju, squishy toy, and aviation themes, build ships and aircraft from parts, tear open paper pull-tab tickets, and fill a collection. Warm retro mall-arcade look. Works with gamepad, touch, and keyboard. Also called a crane game, UFO catcher, or gachapon game.">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#2a1220">
 <style>/*CSS*/</style>
 </head>
@@ -18,6 +18,7 @@
     <nav id="spots">
     </nav>
     <div class="top">
+      <button id="turnBtn" hidden>Play sideways</button>
       <button data-go="collection">Collection <i id="homeCount"></i></button>
       <button data-go="challenges">Challenges <i id="homeReady" hidden></i></button>
       <button data-go="exchange">Tokens</button>
