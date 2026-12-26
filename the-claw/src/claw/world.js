@@ -108,7 +108,7 @@ export class ClawWorld {
   get slack() { return this.hub.translation().y - this.target.y; }
 
   addPrize(id, pos, rot = { x: 0, y: 0, z: 0, w: 1 }) {
-    const item = ITEMS.get(id), { hulls } = buildModel(item);
+    const item = ITEMS.get(id), { hulls } = buildModel(item); if (!hulls.length) throw new Error(`${id} has no solid shape, so the claw could not touch it`);
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(pos.x, pos.y, pos.z).setRotation(rot).setAngularDamping(0.7).setLinearDamping(0.08).setCcdEnabled(true));
     const k = this.def.prizeScale;
     const cols = hulls.map(h => this.world.createCollider(RAPIER.ColliderDesc.convexHull(h.map(n => n * k)).setFriction(item.friction).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Average).setRestitution(0.1).setCollisionGroups(prizeG), body));

@@ -190,6 +190,10 @@ test('a saved War Table is cleaned: wrong kinds, unknown troops, and more than y
   assert.deepEqual(cleanArmy({ cavalry: ['hussar', 'line', 'ghost', 'hussar', 'hussar', 'hussar', 'drum'] }, { 'c-hussar': 1, 'c-line': 3 }).cavalry, ['hussar', null, null, 'hussar', 'hussar', null, null]);
   const s = new Store(mem()), w = new WarTable(s); s.collect('c-line'); s.collect('c-line'); w.fill('line'); assert.equal(w.men('line').filter(Boolean).length, 8); s.tradeDuplicate('c-line'); assert.equal(w.men('line').filter(Boolean).length, 4);
 });
+test('every claw prize is solid, falls to the floor, and stays out of the claw while it waits', () => {
+  for (const def of MACHINES) for (const id of def.pool) { const cw = new ClawWorld(def), p = cw.addPrize(id, { x: 0.8, y: 3.1, z: -0.4 }); for (let i = 0; i < 360; i++) cw.step(); const t = p.body.translation(); assert.ok(p.body.mass() > 0, id); assert.ok(t.y > -0.1 && t.y < 1.2, `${def.id}: ${id} rests at ${t.y}`); }
+  for (const [id, model] of [['saturn', 'planet'], ['robot', 'tinrobot'], ['sq-potato', 'spud'], ['g-spud', 'royalspud'], ['c-crew', 'crew'], ['r-crew', 'mechanics']]) assert.equal(ITEMS.get(id).model, model);
+});
 test('claw machines hold piles of common prizes, and only one of each rare one', () => {
   for (const d of MACHINES) {
     for (const [id, n] of Object.entries(d.piles)) { assert.ok(d.pool.includes(id), id); assert.ok(n > 1 && ITEMS.get(id).rarity === 'common', id); }

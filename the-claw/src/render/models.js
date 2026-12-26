@@ -18,7 +18,7 @@ import { CHIBI } from './chibi.js';
 import { ROBOTS } from './robots.js';
 import { NORSE } from './norse.js';
 
-export const MODELS = {
+const OWN = {
   loon({ gold } = {}) {
     const g = gold ? 'metal' : 'matte', C = c => gold ? '#ffc23d' : c;
     const o = [
@@ -116,7 +116,7 @@ export const MODELS = {
     const g = new THREE.SphereGeometry(0.47, 18, 13).toNonIndexed(); g.computeVertexNormals();
     return [part(g, '#dfe6f2', { hit: true, m: 'mirror' }), cyl(0.1, 0.13, 0.12, '#c9a04a', { p: [0, 0.5, 0], hit: true, m: 'metal' }), ring(0.08, 0.02, '#c9a04a', { p: [0, 0.6, 0], m: 'metal' })];
   },
-  saturn() {
+  planet() {
     const o = [ball(0.4, '#e9b872', { hit: true })];
     for (const [y, c] of [[0.18, '#d59a55'], [0.0, '#f6d49a'], [-0.18, '#c98a4b']]) o.push(cyl(Math.sqrt(0.163 - (y + 0.035) ** 2), Math.sqrt(0.163 - (y - 0.035) ** 2), 0.07, c, { p: [0, y, 0] }, 26));
     const t = [0.25, 0, 0.18];
@@ -150,7 +150,7 @@ export const MODELS = {
       box(0.54, 0.012, 0.16, '#48424f', { p: [0, 0.102, -0.16] }), cyl(0.06, 0.06, 0.018, '#f1e7cf', { p: [-0.17, 0.102, -0.16] }), cyl(0.06, 0.06, 0.018, '#f1e7cf', { p: [0.17, 0.102, -0.16] }),
     ];
   },
-  robot() {
+  tinrobot() {
     const o = [
       box(0.56, 0.5, 0.4, '#7fa8b8', { p: [0, -0.12, 0], hit: true, m: 'satin' }), box(0.46, 0.34, 0.36, '#9cc3cf', { p: [0, 0.35, 0], hit: true, m: 'satin' }),
       box(0.36, 0.2, 0.02, '#20333c', { p: [0, 0.36, 0.185] }), ball(0.038, '#ffd257', { p: [-0.08, 0.38, 0.195], s: [1, 1, 0.4], m: 'glow' }), ball(0.038, '#ffd257', { p: [0.08, 0.38, 0.195], s: [1, 1, 0.4], m: 'glow' }),
@@ -373,14 +373,12 @@ export const MODELS = {
     for (const q of inner) { q.geo.translate(0, -0.05, 0.12); q.hit = false; }
     return [...inner, ...outer];
   },
-  ...HARBOR,
-  ...BARWARE,
-  ...POCKET,
-  ...SQUISHIES,
-  ...KAIJU,
-  ...FLIGHT,
-  ...NORSE, ...HISTORY, ...ROBOTS, ...CHIBI, ...SHOUNEN, ...SPOOKY, ...BLUES,
 };
+
+// Every recipe by name. Two recipes with one name would quietly swap one item for another, so that stops the game at once.
+export const MODELS = {};
+for (const set of [OWN, HARBOR, BARWARE, POCKET, SQUISHIES, KAIJU, FLIGHT, NORSE, HISTORY, ROBOTS, CHIBI, SHOUNEN, SPOOKY, BLUES])
+  for (const [name, make] of Object.entries(set)) { if (MODELS[name]) throw new Error(`Two models are called ${name}`); MODELS[name] = make; }
 
 // Merge parts into one vertex-colored geometry per material kind. Few draw calls, happy phones.
 const cache = new Map();
