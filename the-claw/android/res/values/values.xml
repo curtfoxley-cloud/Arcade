@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">The Claw</string>
+  <color name="plum">#2a1220</color>
+  <style name="Game" parent="android:style/Theme.Material.NoActionBar.Fullscreen">
+    <item name="android:windowBackground">@color/plum</item>
+    <item name="android:statusBarColor">@color/plum</item>
+    <item name="android:navigationBarColor">@color/plum</item>
+  </style>
+</resources>
